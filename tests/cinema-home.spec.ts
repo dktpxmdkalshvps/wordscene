@@ -17,7 +17,8 @@ test('home movie selection opens a movie lesson and completion updates its garde
   await expect(movies).toContainText('테스트 영화');
   await expect(page.getByRole('heading', { name: '오늘의 영화 대사' })).toBeVisible();
   await movies.getByRole('button', { name: /테스트 영화/ }).click();
-  await expect(page.locator('header')).toContainText('테스트 영화');
+  await expect(page.locator('main')).toContainText('테스트 영화');
+  await expect(page.locator('main')).toContainText('Today');
   await answerCurrentQuestion(page);
   await expect(page.getByText('학습을 완주했어요')).toBeVisible();
   await page.getByRole('button', { name: /홈으로 돌아가기/ }).click();
