@@ -95,3 +95,32 @@ test('broken movie image keeps a labelled fallback and clickable learning card',
   await movies.getByRole('button', { name: /이미지 오류 영화/ }).click();
   await expect(page.locator('main')).toContainText('이미지 오류 영화');
 });
+
+for (const [width, columns] of [[1280, 3], [360, 2]]) {
+  test(`nine movie cards use ${columns} columns at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route('**/*', route => {
+      if (route.request().resourceType() === 'image' && !route.request().url().includes('/mascots/')) {
+        return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"/>' });
+      }
+      return route.fallback();
+    });
+    await page.route('**://*.supabase.co/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      const body = path.endsWith('/movie_quotes_ko_en') ? Array.from({ length: 9 }, (_, i) => ({ id: i + 1, movie_title: `테스트 영화 ${i + 1}`, quote_no: '1', original_ko: '오늘은 새로운 날이야.', translation_en: 'Today is a new day.', notes: '가상 테스트 콘텐츠' })) : [];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    });
+    await page.goto('/');
+    await dismissOnboarding(page);
+    await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
+    const cards = page.locator('.lemon-movie-list .lemon-movie-choice');
+    await expect(cards).toHaveCount(9);
+    await expect.poll(() => page.locator('.lemon-movie-list').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
+    const boxes = await cards.evaluateAll(els => els.map(el => ({ y: Math.round(el.getBoundingClientRect().top), width: el.getBoundingClientRect().width })));
+    expect(new Set(boxes.map(box => box.y)).size).toBe(Math.ceil(9 / columns));
+    expect(boxes.every(box => box.width > 0)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await cards.first().click();
+    await expect(page.locator('main')).toContainText('테스트 영화 1');
+  });
+}
