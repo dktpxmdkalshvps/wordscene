@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test';
+import { answerCurrentQuestion, dismissOnboarding } from './helpers';
+
+test('home movie selection opens a movie lesson and completion updates its garden', async ({ page }) => {
+  await page.route('**://*.supabase.co/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    let body: unknown = [];
+    if (path.endsWith('/works')) body = [{ id: 'BOOK_HP_1888', title: 'The Happy Prince', author: 'Oscar Wilde', sort_order: 1 }];
+    if (path.endsWith('/book_contents')) body = [{ candidate_id: 'book-1', work_id: 'BOOK_HP_1888', original_text: 'High above the city stood a statue.', translation_ko: '도시 위에 동상이 있었다.', learning_focus: [], difficulty: 'Beginner', selection_score: 90 }];
+    if (path.endsWith('/movie_quotes_ko_en')) body = [{ id: 1, movie_title: '테스트 영화', quote_no: '1', original_ko: '오늘은 새로운 날이야.', translation_en: 'Today is a new day.', notes: '테스트 전용 가상 영화와 대사' }];
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto('/');
+  await dismissOnboarding(page);
+  await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
+  const movies = page.getByRole('region', { name: '영화 명대사 작품' });
+  await expect(movies).toContainText('테스트 영화');
+  await expect(page.getByRole('heading', { name: '오늘의 영화 대사' })).toBeVisible();
+  await movies.getByRole('button', { name: /테스트 영화/ }).click();
+  await expect(page.locator('header')).toContainText('테스트 영화');
+  await answerCurrentQuestion(page);
+  await expect(page.getByText('학습을 완주했어요')).toBeVisible();
+  await page.getByRole('button', { name: /홈으로 돌아가기/ }).click();
+  await expect(page.locator('.lemon-flower')).toContainText('테스트 영화');
+});
+
+test('unavailable movies never start a book lesson in their place', async ({ page }) => {
+  await page.route('**://*.supabase.co/**', route => route.abort());
+  await page.goto('/');
+  await dismissOnboarding(page);
+  await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('영화 콘텐츠를 불러오지 못했어요');
+  await expect(page.getByRole('button', { name: /영화 학습 시작하기/ })).toBeDisabled();
+  await page.getByRole('button', { name: '📖 원서 학습', exact: true }).click();
+  await expect(page.getByRole('button', { name: /오늘의 학습 시작하기/ }).first()).toBeEnabled();
+});

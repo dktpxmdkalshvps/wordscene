@@ -14,6 +14,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'npm run dev',
+    env: { VITE_SUPABASE_URL: 'https://wordscene-e2e.supabase.co', VITE_SUPABASE_ANON_KEY: 'e2e-placeholder' },
     url: 'http://localhost:3000',
     reuseExistingServer: true,
     timeout: 30_000,
