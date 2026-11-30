@@ -35,3 +35,33 @@ test('unavailable movies never start a book lesson in their place', async ({ pag
   await page.getByRole('button', { name: '📖 원서 학습', exact: true }).click();
   await expect(page.getByRole('button', { name: /오늘의 학습 시작하기/ }).first()).toBeEnabled();
 });
+
+for (const bookFailure of ['empty', 'error']) {
+  test(`movies remain available when books are ${bookFailure}`, async ({ page }) => {
+    await page.route('**://*.supabase.co/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/works') || path.endsWith('/book_contents')) {
+        await route.fulfill({ status: bookFailure === 'error' ? 503 : 200, contentType: 'application/json', body: '[]' });
+        return;
+      }
+      const body = path.endsWith('/movie_quotes_ko_en') ? [{ id: 1, movie_title: '독립 조회 영화', quote_no: '1', original_ko: '오늘은 새로운 날이야.', translation_en: 'Today is a new day.', notes: '가상 테스트 콘텐츠' }] : [];
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    });
+    await page.goto('/');
+    await dismissOnboarding(page);
+    await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
+    const movies = page.getByRole('region', { name: '영화 명대사 작품' });
+    await expect(movies).toContainText('독립 조회 영화');
+    await movies.getByRole('button', { name: /독립 조회 영화/ }).click();
+    await expect(page.locator('main')).toContainText('독립 조회 영화');
+  });
+}
+
+test('successful empty movie query is distinguished from connection failure', async ({ page }) => {
+  await page.route('**://*.supabase.co/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto('/');
+  await dismissOnboarding(page);
+  await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('현재 공개된 영화 콘텐츠가 없어요');
+  await expect(page.getByRole('button', { name: /다시 불러오기/ })).toHaveCount(0);
+});
