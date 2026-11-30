@@ -8,3 +8,17 @@
 @media(prefers-reduced-motion:reduce){.lemon-landing *,.lemon-home *{animation:none!important;transition:none!important;scroll-behavior:auto!important}.lemon-reveal{opacity:1;transform:none}}
 
 .lemon-media-switch{display:flex;gap:10px;margin:0 0 22px}.lemon-media-switch button{border:1px solid var(--lemon-line);border-radius:30px;padding:12px 22px;background:white;min-height:48px;font-size:14px}.lemon-media-switch button[aria-pressed="true"]{background:var(--lemon);color:#292b29;border-color:#e8d54b;font-weight:700}.lemon-cinema{margin-bottom:22px}.lemon-cinema>p{color:var(--lemon-muted)}.lemon-movie-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin-top:20px}.lemon-movie-choice{display:flex;flex-direction:column;gap:8px;text-align:left;padding:20px;background:#fffef4;border:1px solid var(--lemon-line);border-radius:16px;min-height:150px}.lemon-movie-choice:hover{background:#fff8c7}.lemon-movie-choice>span:first-child{font-size:26px}.lemon-movie-choice small{color:var(--lemon-muted)}.lemon-movie-choice>span:last-child{font-size:12px}.lemon-daily>.lemon-button:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+/* Movie stills retain the existing coverImage mapping and a stable frame on errors. */
+.lemon-movie-choice{padding:0;overflow:hidden;gap:0;min-width:0}
+.lemon-movie-cover{width:100%;aspect-ratio:16/10;overflow:hidden;background:#f2eedc;flex-shrink:0}
+.lemon-movie-cover img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .2s}
+.lemon-movie-choice:hover .lemon-movie-cover img{transform:scale(1.025)}
+.lemon-movie-info{display:flex;flex-direction:column;gap:7px;padding:16px;width:100%;overflow-wrap:anywhere}
+.lemon-movie-info b{font-size:16px;line-height:1.45}
+.lemon-movie-info>span{font-size:12px;margin-top:5px}
+.lemon-movie-placeholder{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#65664f}
+.lemon-movie-placeholder>span{font-size:32px}
+.lemon-movie-placeholder small{font-size:11px}
+.lemon-movie-cover.compact{width:78px;aspect-ratio:3/4;border-radius:8px}
+@media(prefers-reduced-motion:reduce){.lemon-movie-cover img{transition:none}}

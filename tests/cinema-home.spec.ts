@@ -2,6 +2,12 @@ import { test, expect } from '@playwright/test';
 import { answerCurrentQuestion, dismissOnboarding } from './helpers';
 
 test('home movie selection opens a movie lesson and completion updates its garden', async ({ page }) => {
+  await page.route('**/*', route => {
+    if (route.request().resourceType() === 'image' && !route.request().url().includes('/mascots/')) {
+      return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#eee4a1"/></svg>' });
+    }
+    return route.fallback();
+  });
   await page.route('**://*.supabase.co/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let body: unknown = [];
@@ -15,6 +21,9 @@ test('home movie selection opens a movie lesson and completion updates its garde
   await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
   const movies = page.getByRole('region', { name: '영화 명대사 작품' });
   await expect(movies).toContainText('테스트 영화');
+  const cover = movies.getByRole('img', { name: '테스트 영화 이미지', exact: true });
+  await expect(cover).toBeVisible();
+  await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByRole('heading', { name: '오늘의 영화 대사' })).toBeVisible();
   await movies.getByRole('button', { name: /테스트 영화/ }).click();
   await expect(page.locator('main')).toContainText('테스트 영화');
@@ -64,4 +73,25 @@ test('successful empty movie query is distinguished from connection failure', as
   await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('현재 공개된 영화 콘텐츠가 없어요');
   await expect(page.getByRole('button', { name: /다시 불러오기/ })).toHaveCount(0);
+});
+
+test('broken movie image keeps a labelled fallback and clickable learning card', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 850 });
+  await page.route('**/*', route => {
+    if (route.request().resourceType() === 'image' && !route.request().url().includes('/mascots/')) return route.abort();
+    return route.fallback();
+  });
+  await page.route('**://*.supabase.co/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    const body = path.endsWith('/movie_quotes_ko_en') ? [{ id: 1, movie_title: '이미지 오류 영화', quote_no: '1', original_ko: '오늘은 새로운 날이야.', translation_en: 'Today is a new day.', notes: '가상 테스트 콘텐츠' }] : [];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto('/');
+  await dismissOnboarding(page);
+  await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
+  const movies = page.getByRole('region', { name: '영화 명대사 작품' });
+  await expect(movies.getByRole('img', { name: '이미지 오류 영화 이미지 준비 중', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await movies.getByRole('button', { name: /이미지 오류 영화/ }).click();
+  await expect(page.locator('main')).toContainText('이미지 오류 영화');
 });
