@@ -2,14 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { getPreviewSentence } from '../../lib/contentService';
 import { Lumi } from '../common/Lumi';
-
-const MovieCover = ({ src, title, compact = false }: { src: string; title: string; compact?: boolean }) => {
-  const [failed, setFailed] = useState(false);
-  return <div className={`lemon-movie-cover${compact ? ' compact' : ''}`}>
-    {!failed && src ? <img src={src} alt={`${title} 이미지`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> :
-      <div className="lemon-movie-placeholder" role="img" aria-label={`${title} 이미지 준비 중`}><span aria-hidden="true">🎬</span><small>이미지 준비 중</small></div>}
-  </div>;
-};
+import { MovieCover } from '../common/MovieCover';
 
 export const HomeView: React.FC = () => {
   const { user, movieStatus, works, questionsByWork, todayStatus, reviewItems, savedSentences, startWorkLesson, startReviewSession, setActiveTab } = useApp();
