@@ -36,6 +36,7 @@ interface AppContextType {
   reviewItems: ReviewItem[];
   savedSentences: SavedSentence[];
   weeklyStats: WeeklyStat[];
+  movieStatus: 'loading' | 'available' | 'empty' | 'error';
   activeTab: string;
   setActiveTab: (tab: string) => void;
   selectedWorkDetail: Work | null;
@@ -116,6 +117,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return [];
   });
   const [weeklyStats, setWeeklyStats] = useState<WeeklyStat[]>(freshWeeklyStats);
+  const [movieStatus, setMovieStatus] = useState<'loading' | 'available' | 'empty' | 'error'>('loading');
   const [activeTab, setActiveTab] = useState<string>('home');
   const [selectedWorkDetail, setSelectedWorkDetail] = useState<Work | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -150,6 +152,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
       setWorks(merged);
       setQuestionsByWork(catalog.questionsByWork);
+      setMovieStatus(catalog.movieStatus ?? 'error');
     });
     return () => { active = false; };
   }, []);
@@ -486,6 +489,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         reviewItems,
         savedSentences,
         weeklyStats,
+        movieStatus,
         activeTab,
         setActiveTab,
         selectedWorkDetail,

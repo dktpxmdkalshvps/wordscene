@@ -39,6 +39,7 @@ export type ContentCatalog = {
   works: Work[];
   questionsByWork: Record<string, Question[]>;
   source: 'supabase' | 'local';
+  movieStatus?: 'loading' | 'available' | 'empty' | 'error';
 };
 
 const STOPWORDS = new Set(['about', 'after', 'again', 'before', 'could', 'every', 'their', 'there', 'these', 'those', 'would']);
@@ -266,18 +267,29 @@ export const localCatalog = (): ContentCatalog => ({
   works: INITIAL_WORKS,
   questionsByWork: Object.fromEntries(INITIAL_WORKS.map(work => [work.id, HAPPY_PRINCE_QUESTIONS])),
   source: 'local',
+  movieStatus: 'error',
 });
 
 export const loadContentCatalog = async (): Promise<ContentCatalog> => {
+  // Start movies independently: an unavailable/empty book table must not hide them.
+  const movieResult = supabaseFetch<DbMovieQuote[]>(
+    'rest/v1/movie_quotes_ko_en?select=id,movie_title,quote_no,original_ko,translation_en,notes&review_status=eq.selected&order=movie_title.asc,quote_no.asc'
+  ).then(rows => ({ rows, failed: false }), () => ({ rows: [] as DbMovieQuote[], failed: true }));
+  const fallback = localCatalog();
+  let works = [...fallback.works];
+  let questionsByWork = { ...fallback.questionsByWork };
+  let source: ContentCatalog['source'] = 'local';
+  let movieStatus: ContentCatalog['movieStatus'] = 'error';
+  const fallbackCovers = INITIAL_WORKS.map(work => work.coverImage);
   try {
+    try {
     const [dbWorks, contents] = await Promise.all([
       supabaseFetch<DbWork[]>('rest/v1/works?select=id,title,author,sort_order&order=sort_order.asc'),
       supabaseFetch<DbContent[]>('rest/v1/book_contents?select=candidate_id,work_id,segment_heading,original_text,translation_ko,difficulty,learning_focus,selection_score&review_status=eq.selected&order=work_id.asc,no_in_work.asc'),
     ]);
-    if (!dbWorks.length || !contents.length) return localCatalog();
+    if (!dbWorks.length || !contents.length) throw new Error('Empty book catalog');
 
-    const fallbackCovers = INITIAL_WORKS.map(work => work.coverImage);
-    const works: Work[] = dbWorks.map((work, index) => {
+    works = dbWorks.map((work, index) => {
       const cards = contents.filter(card => card.work_id === work.id);
       return {
         id: work.id,
@@ -296,14 +308,18 @@ export const loadContentCatalog = async (): Promise<ContentCatalog> => {
       };
     });
 
-    const questionsByWork: Record<string, Question[]> = Object.fromEntries(
+    questionsByWork = Object.fromEntries(
       dbWorks.map(work => [work.id, createQuestions(work, contents.filter(card => card.work_id === work.id))])
     );
 
+    source = 'supabase';
+    } catch {
+      // Keep bundled books, but always process the independent movie request.
+    }
     try {
-      const movieQuotes = await supabaseFetch<DbMovieQuote[]>(
-        'rest/v1/movie_quotes_ko_en?select=id,movie_title,quote_no,original_ko,translation_en,notes&review_status=eq.selected&order=movie_title.asc,quote_no.asc'
-      );
+      const result = await movieResult;
+      const movieQuotes = result.rows;
+      movieStatus = result.failed ? 'error' : movieQuotes.length ? 'available' : 'empty';
       if (movieQuotes.length) {
         const movieCatalog = buildMovieWorks(movieQuotes, works.length, fallbackCovers);
         works.push(...movieCatalog.works);
@@ -343,7 +359,7 @@ export const loadContentCatalog = async (): Promise<ContentCatalog> => {
       // AI-enhanced questions unavailable — deterministic questions stand as-is
     }
 
-    return { works, questionsByWork, source: 'supabase' };
+    return { works, questionsByWork, source, movieStatus };
   } catch {
     return localCatalog();
   }
