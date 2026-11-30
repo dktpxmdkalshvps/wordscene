@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Work, Difficulty, MediaCategory } from '../../types';
 import { getPreviewSentence } from '../../lib/contentService';
+import { MovieCover } from '../common/MovieCover';
 
 export const ExploreView: React.FC = () => {
   const { works, questionsByWork, startWorkLesson, showToast } = useApp();
@@ -127,8 +128,17 @@ export const ExploreView: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className={selectedCategory === 'cinema' ? 'lemon-movie-list lemon-explore-movies' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5'} aria-label="작품 목록">
           {filteredWorks.map(work => {
+            if (work.category === 'cinema') {
+              return <article key={work.id} className="lemon-explore-movie">
+                <button className="lemon-movie-choice" disabled={work.isLocked || !questionsByWork[work.id]?.length} onClick={() => startWorkLesson(work)}>
+                  <MovieCover key={work.coverImage} src={work.coverImage} title={work.koreanTitle}/>
+                  <span className="lemon-movie-info"><b>{work.koreanTitle}</b><small>{work.totalSentences}문장 · {work.difficulty}</small><span>학습하기 →</span></span>
+                </button>
+                <button className="lemon-movie-detail" aria-label={`${work.koreanTitle} 작품 상세`} onClick={() => setActiveModalWork(work)}>작품 상세 →</button>
+              </article>;
+            }
             const progressPercent = Math.round((work.completedSentences / work.totalSentences) * 100);
 
             return (
@@ -240,11 +250,7 @@ export const ExploreView: React.FC = () => {
             </button>
 
             <div className="flex items-start gap-4">
-              <img
-                src={activeModalWork.coverImage}
-                alt={activeModalWork.title}
-                className="w-24 h-32 rounded-2xl object-cover shadow-md"
-              />
+              {activeModalWork.category === 'cinema' ? <MovieCover key={activeModalWork.coverImage} src={activeModalWork.coverImage} title={activeModalWork.koreanTitle} compact/> : <img src={activeModalWork.coverImage} alt={activeModalWork.title} className="w-24 h-32 rounded-2xl object-cover shadow-md"/>}
               <div className="flex-1 min-w-0">
                 <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-xs font-bold">
                   {activeModalWork.difficulty}
