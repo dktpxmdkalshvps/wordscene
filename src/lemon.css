@@ -40,3 +40,9 @@
   .lemon-movie-info small{font-size:10px}
   .lemon-movie-info>span{right:8px}
 }
+
+.lemon-explore-movie{min-width:0;border:1px solid var(--lemon-line);border-radius:14px;overflow:hidden;background:white}
+.lemon-explore-movie .lemon-movie-choice{width:100%;border:0;border-radius:0;cursor:pointer}
+.lemon-movie-detail{display:block;width:100%;min-height:44px;border:0;border-top:1px solid var(--lemon-line);background:#fffdf1;color:#62634e;font-size:12px;cursor:pointer}
+.lemon-movie-detail:focus-visible{outline:3px solid #687856;outline-offset:-3px}
+.lemon-explore-movies .lemon-movie-info{min-height:78px}
