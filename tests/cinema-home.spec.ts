@@ -120,7 +120,23 @@ for (const [width, columns] of [[1280, 3], [360, 2]]) {
     expect(new Set(boxes.map(box => box.y)).size).toBe(Math.ceil(9 / columns));
     expect(boxes.every(box => box.width > 0)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await cards.first().click();
-    await expect(page.locator('main')).toContainText('테스트 영화 1');
+    await page.getByRole('button', { name: '전체 작품 →', exact: true }).click();
+    await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
+    const gallery = page.locator('.lemon-explore-movies');
+    await expect(gallery.locator('.lemon-movie-choice')).toHaveCount(9);
+    await expect.poll(() => gallery.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
+    const search = page.getByPlaceholder('작품명, 작가, 키워드를 검색해보세요...');
+    await search.fill('테스트 영화 9');
+    await expect(gallery.locator('.lemon-movie-choice')).toHaveCount(1);
+    await page.getByRole('button', { name: '고급', exact: true }).click();
+    await expect(page.getByText('검색 결과가 없습니다.', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '중급', exact: true }).click();
+    await expect(gallery.locator('.lemon-movie-choice')).toHaveCount(1);
+    await page.getByRole('button', { name: '테스트 영화 9 작품 상세', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '테스트 영화 9', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '닫기', exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await gallery.locator('.lemon-movie-choice').first().click();
+    await expect(page.locator('main')).toContainText('테스트 영화 9');
   });
 }
