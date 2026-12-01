@@ -5,7 +5,7 @@ import { getPreviewSentence } from '../../lib/contentService';
 import { MovieCover } from '../common/MovieCover';
 
 export const ExploreView: React.FC = () => {
-  const { works, questionsByWork, startWorkLesson, showToast } = useApp();
+  const { works, movieStatus, questionsByWork, startWorkLesson, showToast } = useApp();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -114,7 +114,7 @@ export const ExploreView: React.FC = () => {
       {filteredWorks.length === 0 ? (
         <div className="py-16 flex flex-col items-center justify-center text-center space-y-3">
           <span className="material-symbols-outlined text-5xl text-outline-variant">menu_book</span>
-          <p className="text-base font-bold text-on-surface">검색 결과가 없습니다.</p>
+          {selectedCategory === 'cinema' && !works.some(w => w.category === 'cinema') ? <p role="status" className="text-base font-bold text-on-surface">{movieStatus === 'loading' ? '영화 콘텐츠를 불러오는 중이에요.' : movieStatus === 'empty' ? '현재 공개된 영화 콘텐츠가 없어요.' : '지금 영화 콘텐츠를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'}</p> : <p className="text-base font-bold text-on-surface">검색 결과가 없습니다.</p>}
           <p className="text-xs text-on-surface-variant">다른 키워드나 필터 조건을 선택해보세요.</p>
           <button
             onClick={() => {

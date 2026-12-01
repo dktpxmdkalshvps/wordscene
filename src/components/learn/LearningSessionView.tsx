@@ -1,3 +1,4 @@
+import { BrandLogo } from '../common/BrandLogo';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Question, QuestionType } from '../../types';
@@ -108,6 +109,7 @@ export const LearningSessionView: React.FC = () => {
           <span className="material-symbols-outlined text-2xl">close</span>
         </button>
 
+        <span className="lemon-session-brand"><BrandLogo/></span>
         {/* Progress bar and counter */}
         <div className="flex-1 max-w-md flex flex-col items-center gap-1">
           <div className="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden shadow-inner p-0.5">
