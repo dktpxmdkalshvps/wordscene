@@ -1,3 +1,4 @@
+import { DailyLearning, DailyStep, loadDaily, emptyDaily, localDay } from '../utils/dailyLearning';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   UserProfile,
@@ -26,6 +27,8 @@ import { deleteProgress, loadProgress, syncProgress, RemoteProgress } from '../l
 import { calculateSM2, isItemDueForReview } from '../utils/srs';
 
 interface AppContextType {
+  dailyLearning: DailyLearning;
+  completeDailyStep: (step: DailyStep) => void;
   user: UserProfile;
   todayStatus: UserTodayStatus;
   setTodayStatus: (status: UserTodayStatus) => void;
@@ -89,6 +92,17 @@ const freshWorks = (items: Work[]): Work[] => items.map(work => ({
 }));
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [dailyLearning, setDailyLearning] = useState<DailyLearning>(loadDaily);
+  const completeDailyStep = (step: DailyStep) => setDailyLearning(prev => ({ ...(prev.date === localDay() ? prev : emptyDaily()), [step]: true }));
+  useEffect(() => { localStorage.setItem('ws_daily_learning', JSON.stringify(dailyLearning)); }, [dailyLearning]);
+  useEffect(() => {
+    const refresh = () => setDailyLearning(prev => prev.date === localDay() ? prev : emptyDaily());
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
+  }, []);
+
   const [user, setUser] = useState<UserProfile>(() => {
     const saved = localStorage.getItem('ws_user');
     if (saved) {
@@ -251,6 +265,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (unmastered.length === 0) {
       showToast('복습할 오답 항목이 없습니다! 랜덤 문장을 추천해요.');
       startRandomSpeedLesson();
+      setActiveSession(prev => prev ? { ...prev, workId: 'review-practice', workTitle: '표현 복습 연습' } : prev);
       return;
     }
 
@@ -410,6 +425,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return w;
     }));
 
+    completeDailyStep(activeSession.workId === 'review-queue' || activeSession.workId === 'review-practice' ? 'review' : 'quiz');
     // Update state to completed
     setTodayStatus('completed');
     setActiveSession(null);
@@ -479,6 +495,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
+        dailyLearning,
+        completeDailyStep,
         user,
         todayStatus,
         setTodayStatus,
