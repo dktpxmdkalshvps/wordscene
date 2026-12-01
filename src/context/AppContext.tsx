@@ -132,7 +132,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [weeklyStats, setWeeklyStats] = useState<WeeklyStat[]>(freshWeeklyStats);
   const [movieStatus, setMovieStatus] = useState<'loading' | 'available' | 'empty' | 'error'>('loading');
-  const [activeTab, setActiveTab] = useState<string>('home');
+  const [activeTab, setActiveTabState] = useState<string>('home');
+  // Explicit navigation must leave the result overlay even when the tab is unchanged.
+  const setActiveTab = (tab: string) => {
+    setLastResult(null);
+    setSelectedWorkDetail(null);
+    setActiveTabState(tab);
+  };
   const [selectedWorkDetail, setSelectedWorkDetail] = useState<Work | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // Every visit starts at the landing page, including returning learners.
