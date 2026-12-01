@@ -88,7 +88,10 @@ test('daily card counts only completed reading quiz and review, persists and res
 });
 
 test('onboarding advances every seven seconds, loops, and manual choice restarts the timer', async ({ page }) => {
-  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const now = new Date('2026-12-01T00:00:00Z');
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now);
   await blockSupabase(page);
   await page.goto('/');
   const title = page.locator('#entry-title');
