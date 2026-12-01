@@ -26,7 +26,7 @@ async function catalog(page: Page, options: { books?: 'empty' | 'error'; movies?
 async function exploreMovies(page: Page) {
   await page.goto('/');
   await dismissOnboarding(page);
-  await page.getByRole('button', { name: '탐색', exact: true }).click();
+  await page.getByRole('button', { name: /탐색/ }).click();
   await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
 }
 
