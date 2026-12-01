@@ -1,7 +1,7 @@
 import { expect, Page } from '@playwright/test';
 
 export const dismissOnboarding = async (page: Page) => {
-  const cta = page.getByRole('button', { name: '무료로 시작하기', exact: true });
+  const cta = page.getByRole('button', { name: '학습 홈으로 바로 가기', exact: true });
   await cta.click();
 };
 

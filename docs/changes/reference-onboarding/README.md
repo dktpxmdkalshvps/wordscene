@@ -1,0 +1,7 @@
+# Reference onboarding and daily learning card
+
+Follow the supplied three-panel mobile onboarding: sequential reading, stickers, garden pages, dots, bottom action and browse entry, consistent existing brand. No automatic advance. Responsive centered desktop presentation rather than an unrelated marketing landing. Add optimized transparent sticker/watering/peek illustration assets based on supplied Lumi references.
+
+Home daily card follows the supplied 0/3 visual: peeking Lumi, thin lemon dividers, three separate actions, yellow primary CTA. Reading opens an accessible native modal and completes only on explicit acknowledgement. Quiz marks complete when a non-review lesson finishes. Review marks complete when a review session finishes (or bundled review practice finishes if queue is empty). Opening a lesson or closing reading does not mark complete. Date-scoped localStorage counters reset on device local date, focus/visibility and a 30-second day check. These daily indicators are browser-local, not remotely synced; existing XP/progress contracts remain unchanged. No schema/RLS/content changes.
+
+Checks: reference pages navigation, reduced motion and widths 360/1280, brand consistency, modal cancel, real completion 0→1→2→3, reload persistence and date reset, movie exploration and all existing flows. Typecheck/build and Verify required. Reading images are optimized generated WebP assets.
