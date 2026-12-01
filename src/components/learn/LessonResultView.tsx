@@ -124,7 +124,7 @@ export const LessonResultView: React.FC = () => {
             dismissResult();
             setActiveTab('home');
           }}
-          className="w-full h-14 rounded-full bg-gradient-to-r from-[#67E8F9] via-[#C084FC] to-[#F472B6] text-[#1E1B4B] font-extrabold text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full h-14 rounded-full bg-primary-container text-on-primary-container border border-primary-fixed-dim font-extrabold text-sm shadow-sm hover:bg-primary-fixed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-all flex items-center justify-center gap-2 cursor-pointer"
         >
           <span className="material-symbols-outlined text-xl">cottage</span>
           <span>홈으로 돌아가기</span>
