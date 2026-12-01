@@ -32,3 +32,50 @@ test('onboarding through a full lesson to the result screen, then navigates home
 
   expect(pageErrors).toEqual([]);
 });
+
+const completionDestinations = [
+  { tab: '홈', target: /님의 오늘/ },
+  { tab: '탐색', target: /원서 & 미디어 서재 탐색/ },
+  { tab: '복습', target: /복습 센터/ },
+  { tab: '프로필', target: /프로필 & 학습 설정/ },
+];
+for (const { tab, target } of completionDestinations) {
+  test(`mobile result navigation opens ${tab}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await blockSupabase(page);
+    await page.goto('/');
+    await dismissOnboarding(page);
+    await page.getByRole('button', { name: /퀴즈 풀기/ }).click();
+    await expect.poll(() => isInLearningSession(page)).toBe(true);
+    for (let i = 0; i < 10 && await isInLearningSession(page); i++) await answerCurrentQuestion(page);
+    await expect(page.getByText('학습을 완주했어요')).toBeVisible();
+    const nav = page.getByRole('navigation', { name: '주 메뉴', exact: true });
+    await nav.getByRole('button', { name: new RegExp(tab) }).click();
+    await expect(page.getByText('학습을 완주했어요')).toHaveCount(0);
+    await expect(page.locator('main').getByRole('heading', { name: target }).first()).toBeVisible();
+    await page.reload();
+    await dismissOnboarding(page);
+    await expect(page.getByText('학습을 완주했어요')).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ws_user')!).totalXp)).toBeGreaterThan(0);
+  });
+}
+test('desktop navigation leaves results and return-home action uses lemon theme', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await blockSupabase(page);
+  await page.goto('/');
+  await dismissOnboarding(page);
+  await page.getByRole('button', { name: /퀴즈 풀기/ }).click();
+  await expect.poll(() => isInLearningSession(page)).toBe(true);
+  for (let i = 0; i < 10 && await isInLearningSession(page); i++) await answerCurrentQuestion(page);
+  const home = page.getByRole('button', { name: /홈으로 돌아가기/ });
+  await expect(home).toBeVisible();
+  const palette = await home.evaluate(el => {
+    const style = getComputedStyle(el);
+    return { image: style.backgroundImage, color: style.backgroundColor };
+  });
+  expect(palette.image).toBe('none');
+  expect(palette.color).toBe('rgb(255, 232, 92)');
+  await page.getByRole('navigation', { name: '주 메뉴', exact: true }).getByRole('button', { name: /탐색/ }).click();
+  await expect(page.getByText('학습을 완주했어요')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /원서 & 미디어 서재 탐색/ })).toBeVisible();
+});
