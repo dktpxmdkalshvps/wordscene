@@ -17,6 +17,8 @@ test('onboarding through a full lesson to the result screen, then navigates home
 
   await page.getByRole('button', { name: /오늘의 학습 시작하기|이어서 학습하기|도전하기/ }).first().click();
   await expect.poll(() => isInLearningSession(page)).toBe(true);
+  await expect(page.locator('header [data-testid="brand-logo"]')).toHaveCount(0);
+  await expect(page.locator('button[title="학습 종료"]')).toBeVisible();
 
   for (let i = 0; i < 10 && (await isInLearningSession(page)); i += 1) {
     await answerCurrentQuestion(page);
