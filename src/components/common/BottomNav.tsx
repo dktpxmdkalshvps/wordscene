@@ -7,7 +7,7 @@ export const BottomNav: React.FC = () => {
   const unmasteredCount = reviewItems.filter(r => !r.mastered).length;
 
   return (
-    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/90 backdrop-blur-2xl border-t border-surface-container-high/60 shadow-none pb-safe">
+    <nav aria-label="주 메뉴" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/90 backdrop-blur-2xl border-t border-surface-container-high/60 shadow-none pb-safe">
       <div className="max-w-md mx-auto h-18 px-2 flex items-center justify-around">
         {/* Home */}
         <button
