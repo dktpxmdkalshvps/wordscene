@@ -34,7 +34,7 @@ for (const width of [360, 1280]) {
     await expect(page.locator('header button[title="연속 학습 기록 보기"]')).toHaveCount(0);
     await expect(page.locator('header button[title="경험치 및 레벨 보기"]')).toHaveCount(0);
     await expect(page.locator('aside')).not.toContainText('XP');
-    await page.getByRole('button', { name: '탐색', exact: true }).click();
+    await page.getByRole('button', { name: /탐색/ }).click();
     await expect(visibleLogo).toBeVisible();
     await visibleLogo.click();
     await expect(page.getByRole('heading', { name: /님의 오늘/ })).toBeVisible();
