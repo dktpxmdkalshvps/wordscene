@@ -21,7 +21,7 @@ export const Sidebar: React.FC = () => {
         <button className="px-2 text-left cursor-pointer" aria-label="WordScene 홈으로" onClick={() => setActiveTab('home')}><BrandLogo/></button>
 
         {/* Navigation Links */}
-        <nav className="flex flex-col gap-1.5 mt-2">
+        <nav aria-label="주 메뉴" className="flex flex-col gap-1.5 mt-2">
           {navItems.map(item => {
             const isActive = activeTab === item.id;
             return (
