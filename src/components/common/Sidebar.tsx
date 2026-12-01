@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { BrandLogo } from './BrandLogo';
 
 export const Sidebar: React.FC = () => {
   const { activeTab, setActiveTab, reviewItems, user, setShowOnboarding } = useApp();
@@ -17,25 +18,7 @@ export const Sidebar: React.FC = () => {
   return (
     <aside className="hidden lg:flex fixed left-0 top-0 h-full w-60 bg-surface-container-lowest/85 backdrop-blur-xl border-r border-surface-container-high/60 z-50 flex-col justify-between py-6 px-4">
       <div className="flex flex-col gap-6">
-        {/* Brand Logo */}
-        <div
-          className="flex items-center gap-3 px-2 cursor-pointer"
-          onClick={() => setActiveTab('home')}
-        >
-          <div className="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center shadow-none">
-            <span className="material-symbols-outlined text-primary text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>
-              auto_awesome
-            </span>
-          </div>
-          <div className="flex flex-col">
-            <span className="font-extrabold text-lg text-on-surface tracking-tight leading-none">
-              WordScene
-            </span>
-            <span className="text-[11px] text-secondary font-bold leading-tight mt-1">
-              반짝이는 나의 영어 여정
-            </span>
-          </div>
-        </div>
+        <button className="px-2 text-left cursor-pointer" aria-label="WordScene 홈으로" onClick={() => setActiveTab('home')}><BrandLogo/></button>
 
         {/* Navigation Links */}
         <nav className="flex flex-col gap-1.5 mt-2">
@@ -88,7 +71,7 @@ export const Sidebar: React.FC = () => {
             </div>
             <div className="flex flex-col">
               <span className="text-xs font-bold text-on-surface">{user.name}</span>
-              <span className="text-[11px] text-primary font-semibold">{user.totalXp} XP</span>
+              <span className="text-[11px] text-on-surface-variant">내 프로필</span>
             </div>
           </div>
 

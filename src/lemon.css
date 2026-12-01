@@ -46,3 +46,5 @@
 .lemon-movie-detail{display:block;width:100%;min-height:44px;border:0;border-top:1px solid var(--lemon-line);background:#fffdf1;color:#62634e;font-size:12px;cursor:pointer}
 .lemon-movie-detail:focus-visible{outline:3px solid #687856;outline-offset:-3px}
 .lemon-explore-movies .lemon-movie-info{min-height:78px}
+
+.lemon-session-brand .lemon-brand{font-size:16px;white-space:nowrap}.lemon-nav a .lemon-brand{font-size:inherit}@media(max-width:400px){.lemon-session-brand .lemon-brand{font-size:13px}.lemon-session-brand{flex-shrink:0}}

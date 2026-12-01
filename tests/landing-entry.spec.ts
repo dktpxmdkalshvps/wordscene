@@ -18,7 +18,8 @@ for (const returning of [false, true]) {
     await expect(page.locator('#entry-title')).toHaveCount(0);
     await expect(lesson).toBeVisible();
     if (returning) {
-      await expect(page.getByRole('button', { name: /120 XP/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /120 XP/ })).toHaveCount(0);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ws_user')!).totalXp)).toBe(120);
     }
     await page.reload();
     await expect(page.locator('#entry-title')).toBeVisible();
