@@ -33,7 +33,7 @@ export const OnboardingModal: React.FC = () => {
     const timer = window.setTimeout(() => {
       setDirection('next');
       setPage(value => (value + 1) % slides.length);
-    }, 5000);
+    }, 2000);
     return () => window.clearTimeout(timer);
   }, [showOnboarding, page, cycle, paused, hidden, touching]);
   const clearTouch = () => { touch.current = null; setTouching(false); setDragX(0); setCycle(value => value + 1); };
@@ -61,14 +61,21 @@ export const OnboardingModal: React.FC = () => {
         }
         clearTouch();
       }} onTouchCancel={clearTouch}>
-      <section key={page} className="reference-slide-content" style={{ translate: `${dragX}px 0` }} aria-live={paused ? 'polite' : 'off'} aria-label={`소개 ${page+1} / 3`}>
-        <div className="reference-slide-heading"><h1 id="entry-title">{slides[page].title}</h1>{page !== 2 && <p>{slides[page].copy}</p>}</div>
-        <div className={`reference-slide-art ${page === 0 || page === 2 ? 'reference-grid-paper' : ''}`}>
-          {page === 0 ? <Lumi/> : <img src={`/mascots/lumi-${page === 1 ? 'stickers' : 'watering'}.webp`} alt={page === 1 ? '손을 흔들고 학습을 응원하는 루미' : '문장 꽃에 물을 주는 루미'} width="700" height="500"/>}
-        </div>
-        {page === 0 && <div className="reference-methods" aria-label="읽기 퀴즈 복습"><span><i className="material-symbols-outlined" aria-hidden="true">auto_stories</i>읽기</span><b>·</b><span><i className="material-symbols-outlined" aria-hidden="true">check_box</i>퀴즈</span><b>·</b><span><i className="material-symbols-outlined" aria-hidden="true">refresh</i>복습</span></div>}
-        {page === 2 && <p className="reference-garden-caption">{slides[page].copy}</p>}
-      </section>
+      <div className="reference-slide-stage">
+        {slides.map((slide, index) => {
+          const active = index === page;
+          return (
+            <section key={index} aria-hidden={!active || undefined} className="reference-slide-content" style={{ translate: active ? `${dragX}px 0` : undefined }} aria-live={paused ? 'polite' : 'off'} aria-label={`소개 ${index+1} / 3`}>
+              <div className="reference-slide-heading"><h1 id={active ? "entry-title" : undefined}>{slide.title}</h1>{index !== 2 && <p>{slide.copy}</p>}</div>
+              <div className={`reference-slide-art ${index === 0 || index === 2 ? 'reference-grid-paper' : ''}`}>
+                {index === 0 ? <Lumi/> : <img src={`/mascots/lumi-${index === 1 ? 'stickers' : 'watering'}.webp`} alt={index === 1 ? '손을 흔들고 학습을 응원하는 루미' : '문장 꽃에 물을 주는 루미'} width="700" height="500"/>}
+              </div>
+                {index === 0 && <div className="reference-methods" aria-label="읽기 퀴즈 복습"><span><i className="material-symbols-outlined" aria-hidden="true">auto_stories</i>읽기</span><b>·</b><span><i className="material-symbols-outlined" aria-hidden="true">check_box</i>퀴즈</span><b>·</b><span><i className="material-symbols-outlined" aria-hidden="true">refresh</i>복습</span></div>}
+                {index === 2 && <p className="reference-garden-caption">{slide.copy}</p>}
+            </section>
+          );
+        })}
+      </div>
       <div className="reference-onboarding-actions"><button className="reference-autoplay" aria-label={paused ? '자동 넘김 재생' : '자동 넘김 일시정지'} onClick={() => { setPaused(value => !value); setCycle(value => value+1); }}>{paused ? '▶ 자동 넘김' : 'Ⅱ 자동 넘김'}</button><nav className="reference-dots" aria-label="온보딩 화면 선택">{slides.map((_,i) => <button key={i} aria-label={`소개 ${i+1} 보기`} aria-current={page === i ? 'step' : undefined} onClick={() => go(i, i < page ? 'prev' : 'next')}/>)}</nav>
         <button className="lemon-button" onClick={() => page < 2 ? go(page+1) : enter()}>{slides[page].cta}</button>
         <button className="lemon-link" aria-label="작품 둘러보기" onClick={() => enter('explore')}>먼저 둘러보기</button>
