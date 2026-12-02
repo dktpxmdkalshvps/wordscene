@@ -124,7 +124,7 @@ test('mobile swipes follow direction while vertical drags and cancelled touches 
   await page.goto('/');
   await page.getByRole('button', { name: '자동 넘김 일시정지' }).click();
   const swipe = async (dx: number, dy = 0, cancel = false) => {
-    await page.locator('.reference-slide-art').evaluate((el, { dx, dy, cancel }) => {
+    await page.locator('.reference-slide-art:visible').evaluate((el, { dx, dy, cancel }) => {
       const point = (x: number, y: number) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
       const start = point(220, 300), end = point(220+dx,300+dy);
       el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [start], changedTouches: [start] }));
