@@ -86,3 +86,64 @@ test('daily card counts only completed reading quiz and review, persists and res
   await dismissOnboarding(page);
   await expect(progress).toHaveText('0/ 3');
 });
+
+test('onboarding advances every five seconds, loops, and manual choice restarts the timer', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const now = new Date('2026-12-01T00:00:00Z');
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now);
+  await blockSupabase(page);
+  await page.goto('/');
+  const title = page.locator('#entry-title');
+  await expect(title).toContainText('하루 5분');
+  await page.clock.runFor(4999);
+  await expect(title).toContainText('하루 5분');
+  await page.clock.runFor(1);
+  await expect(title).toContainText('큰 변화로');
+  await page.clock.runFor(5000);
+  await expect(title).toContainText('나만의 정원');
+  await page.clock.runFor(5000);
+  await expect(title).toContainText('하루 5분');
+  await page.clock.runFor(4500);
+  await page.getByRole('button', { name: '소개 1 보기' }).click();
+  await page.clock.runFor(1000);
+  await expect(title).toContainText('하루 5분');
+  await page.clock.runFor(4000);
+  await expect(title).toContainText('큰 변화로');
+  await page.getByRole('button', { name: '자동 넘김 일시정지' }).click();
+  await page.clock.runFor(15000);
+  await expect(title).toContainText('큰 변화로');
+  await page.getByRole('button', { name: '자동 넘김 재생' }).click();
+  await page.clock.runFor(5000);
+  await expect(title).toContainText('나만의 정원');
+});
+
+test('mobile swipes follow direction while vertical drags and cancelled touches do not navigate', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await blockSupabase(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '자동 넘김 일시정지' }).click();
+  const swipe = async (dx: number, dy = 0, cancel = false) => {
+    await page.locator('.reference-slide-art').evaluate((el, { dx, dy, cancel }) => {
+      const point = (x: number, y: number) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+      const start = point(220, 300), end = point(220+dx,300+dy);
+      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [start], changedTouches: [start] }));
+      el.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches: [end], changedTouches: [end] }));
+      el.dispatchEvent(new TouchEvent(cancel ? 'touchcancel' : 'touchend', { bubbles: true, touches: [], changedTouches: [end] }));
+    }, { dx, dy, cancel });
+  };
+  await swipe(-130);
+  await expect(page.locator('#entry-title')).toContainText('큰 변화로');
+  await expect(page.locator('.reference-onboarding')).toHaveClass(/reference-direction-next/);
+  await swipe(130);
+  await expect(page.locator('#entry-title')).toContainText('하루 5분');
+  await expect(page.locator('.reference-onboarding')).toHaveClass(/reference-direction-prev/);
+  await swipe(-10, 150);
+  await expect(page.locator('#entry-title')).toContainText('하루 5분');
+  await swipe(-20);
+  await expect(page.locator('#entry-title')).toContainText('하루 5분');
+  await swipe(-130, 0, true);
+  await expect(page.locator('#entry-title')).toContainText('하루 5분');
+  await swipe(130);
+  await expect(page.locator('#entry-title')).toContainText('나만의 정원');
+});
