@@ -87,7 +87,7 @@ test('daily card counts only completed reading quiz and review, persists and res
   await expect(progress).toHaveText('0/ 3');
 });
 
-test('onboarding advances every five seconds, loops, and manual choice restarts the timer', async ({ page }) => {
+test('onboarding advances every four seconds, loops, and manual choice restarts the timer', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const now = new Date('2026-12-01T00:00:00Z');
   await page.clock.install({ time: now });
@@ -96,25 +96,25 @@ test('onboarding advances every five seconds, loops, and manual choice restarts 
   await page.goto('/');
   const title = page.locator('#entry-title');
   await expect(title).toContainText('하루 5분');
-  await page.clock.runFor(4999);
+  await page.clock.runFor(3999);
   await expect(title).toContainText('하루 5분');
   await page.clock.runFor(1);
   await expect(title).toContainText('큰 변화로');
-  await page.clock.runFor(5000);
+  await page.clock.runFor(4000);
   await expect(title).toContainText('나만의 정원');
-  await page.clock.runFor(5000);
+  await page.clock.runFor(4000);
   await expect(title).toContainText('하루 5분');
-  await page.clock.runFor(4500);
+  await page.clock.runFor(3500);
   await page.getByRole('button', { name: '소개 1 보기' }).click();
   await page.clock.runFor(1000);
   await expect(title).toContainText('하루 5분');
-  await page.clock.runFor(4000);
+  await page.clock.runFor(3000);
   await expect(title).toContainText('큰 변화로');
   await page.getByRole('button', { name: '자동 넘김 일시정지' }).click();
-  await page.clock.runFor(15000);
+  await page.clock.runFor(12000);
   await expect(title).toContainText('큰 변화로');
   await page.getByRole('button', { name: '자동 넘김 재생' }).click();
-  await page.clock.runFor(5000);
+  await page.clock.runFor(4000);
   await expect(title).toContainText('나만의 정원');
 });
 
@@ -146,4 +146,18 @@ test('mobile swipes follow direction while vertical drags and cancelled touches 
   await expect(page.locator('#entry-title')).toContainText('하루 5분');
   await swipe(130);
   await expect(page.locator('#entry-title')).toContainText('나만의 정원');
+});
+
+test('short mobile onboarding keeps the primary button in place across slides', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await blockSupabase(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '자동 넘김 일시정지' }).click();
+  const button = page.locator('.reference-onboarding-actions > .lemon-button');
+  const top = () => button.evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+  const firstTop = await top();
+  for (const slide of [2, 3]) {
+    await page.getByRole('button', { name: `소개 ${slide} 보기` }).click();
+    await expect.poll(top).toBeCloseTo(firstTop, 0);
+  }
 });
