@@ -33,7 +33,7 @@ export const OnboardingModal: React.FC = () => {
     const timer = window.setTimeout(() => {
       setDirection('next');
       setPage(value => (value + 1) % slides.length);
-    }, 7000);
+    }, 5000);
     return () => window.clearTimeout(timer);
   }, [showOnboarding, page, cycle, paused, hidden, touching]);
   const clearTouch = () => { touch.current = null; setTouching(false); setDragX(0); setCycle(value => value + 1); };
