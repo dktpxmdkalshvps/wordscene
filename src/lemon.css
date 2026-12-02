@@ -77,6 +77,8 @@
 
 .reference-slide-stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: clip;
   flex: 1;
 }
 .reference-slide-stage > .reference-slide-content {
