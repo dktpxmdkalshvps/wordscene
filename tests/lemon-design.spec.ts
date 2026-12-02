@@ -87,7 +87,7 @@ test('daily card counts only completed reading quiz and review, persists and res
   await expect(progress).toHaveText('0/ 3');
 });
 
-test('onboarding advances every four seconds, loops, and manual choice restarts the timer', async ({ page }) => {
+test('onboarding advances every two seconds, loops, and manual choice restarts the timer', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const now = new Date('2026-12-01T00:00:00Z');
   await page.clock.install({ time: now });
@@ -96,25 +96,25 @@ test('onboarding advances every four seconds, loops, and manual choice restarts 
   await page.goto('/');
   const title = page.locator('#entry-title');
   await expect(title).toContainText('하루 5분');
-  await page.clock.runFor(3999);
+  await page.clock.runFor(1999);
   await expect(title).toContainText('하루 5분');
   await page.clock.runFor(1);
   await expect(title).toContainText('큰 변화로');
-  await page.clock.runFor(4000);
+  await page.clock.runFor(2000);
   await expect(title).toContainText('나만의 정원');
-  await page.clock.runFor(4000);
+  await page.clock.runFor(2000);
   await expect(title).toContainText('하루 5분');
-  await page.clock.runFor(3500);
+  await page.clock.runFor(1500);
   await page.getByRole('button', { name: '소개 1 보기' }).click();
   await page.clock.runFor(1000);
   await expect(title).toContainText('하루 5분');
-  await page.clock.runFor(3000);
+  await page.clock.runFor(1000);
   await expect(title).toContainText('큰 변화로');
   await page.getByRole('button', { name: '자동 넘김 일시정지' }).click();
-  await page.clock.runFor(12000);
+  await page.clock.runFor(6000);
   await expect(title).toContainText('큰 변화로');
   await page.getByRole('button', { name: '자동 넘김 재생' }).click();
-  await page.clock.runFor(4000);
+  await page.clock.runFor(2000);
   await expect(title).toContainText('나만의 정원');
 });
 
