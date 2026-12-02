@@ -75,9 +75,16 @@
 @keyframes reference-slide-prev{from{opacity:.4;transform:translateX(-28px)}to{opacity:1;transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.reference-onboarding .reference-slide-content{animation:none!important;translate:none!important}}
 
-.reference-slide-footer {
+.reference-slide-stage {
   display: grid;
-  place-items: start center;
-  width: 100%;
-  min-height: 100px;
+  flex: 1;
+}
+.reference-slide-stage > .reference-slide-content {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.reference-slide-stage > [aria-hidden="true"] {
+  visibility: hidden;
+  animation: none;
+  pointer-events: none;
 }
