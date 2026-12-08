@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:next-learning": "node --import tsx --test tests/unit/next-learning.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

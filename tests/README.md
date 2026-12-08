@@ -1,5 +1,16 @@
 # E2E tests
 
+## Completion and return visits
+
+`npm run test:next-learning` checks review due-date boundaries, mastered-item exclusion,
+next-work selection, and persisted completion validation without a browser.
+
+`npx playwright test tests/next-visit.spec.ts tests/mastered-review.spec.ts` checks
+completion → reload → next-action navigation, due-review priority, and mastery behavior.
+These tests block Supabase and only modify the test browser's local storage.
+The return-visit card uses `ws_learning_completion` in the same browser; the existing
+demo-data reset clears it along with the other `ws_` keys.
+
 ```bash
 npm run test:e2e
 ```

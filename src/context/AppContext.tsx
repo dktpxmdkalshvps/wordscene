@@ -1,4 +1,5 @@
 import { DailyLearning, DailyStep, loadDaily, emptyDaily, localDay } from '../utils/dailyLearning';
+import { LearningCompletion, loadLearningCompletion } from '../utils/nextLearning';
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   UserProfile,
@@ -27,6 +28,7 @@ import { deleteProgress, loadProgress, syncProgress, RemoteProgress } from '../l
 import { calculateSM2, isItemDueForReview } from '../utils/srs';
 
 interface AppContextType {
+  learningCompletion: LearningCompletion | null;
   dailyLearning: DailyLearning;
   completeDailyStep: (step: DailyStep) => void;
   user: UserProfile;
@@ -92,6 +94,10 @@ const freshWorks = (items: Work[]): Work[] => items.map(work => ({
 }));
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [learningCompletion, setLearningCompletion] = useState<LearningCompletion | null>(loadLearningCompletion);
+  useEffect(() => {
+    if (learningCompletion) localStorage.setItem('ws_learning_completion', JSON.stringify(learningCompletion));
+  }, [learningCompletion]);
   const [dailyLearning, setDailyLearning] = useState<DailyLearning>(loadDaily);
   const completeDailyStep = (step: DailyStep) => setDailyLearning(prev => ({ ...(prev.date === localDay() ? prev : emptyDaily()), [step]: true }));
   useEffect(() => { localStorage.setItem('ws_daily_learning', JSON.stringify(dailyLearning)); }, [dailyLearning]);
@@ -432,6 +438,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
 
     completeDailyStep(activeSession.workId === 'review-queue' || activeSession.workId === 'review-practice' ? 'review' : 'quiz');
+    setLearningCompletion({ workId: activeSession.workId, workTitle: activeSession.workTitle, completedAt: result.completedAt });
     // Update state to completed
     setTodayStatus('completed');
     setActiveSession(null);
@@ -501,6 +508,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
+        learningCompletion,
         dailyLearning,
         completeDailyStep,
         user,
