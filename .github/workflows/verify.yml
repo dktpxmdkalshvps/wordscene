@@ -18,6 +18,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
+      - run: pnpm run test:account-learning
+      - run: pnpm run test:next-learning
       - run: pnpm run build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test tests/offline-fallback.spec.ts tests/core-learning-flow.spec.ts tests/landing-entry.spec.ts tests/lemon-design.spec.ts tests/cinema-home.spec.ts
+      - run: pnpm exec playwright test tests/offline-fallback.spec.ts tests/core-learning-flow.spec.ts tests/landing-entry.spec.ts tests/lemon-design.spec.ts tests/cinema-home.spec.ts tests/google-login.spec.ts tests/next-visit.spec.ts tests/mastered-review.spec.ts

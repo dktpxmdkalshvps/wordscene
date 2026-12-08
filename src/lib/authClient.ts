@@ -1,0 +1,9 @@
+import { createClient } from '@supabase/supabase-js';
+
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+// No service-role key or Google client secret belongs in the browser bundle.
+export const authClient = url && key ? createClient(url, key, {
+  auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+}) : null;

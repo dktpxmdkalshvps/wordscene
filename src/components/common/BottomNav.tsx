@@ -16,7 +16,7 @@ export const BottomNav: React.FC = () => {
             activeTab === 'home' ? 'text-primary font-bold scale-105' : 'text-on-surface-variant hover:text-on-surface'
           }`}
         >
-          <span className="material-symbols-outlined text-[22px]">cottage</span>
+          <span aria-hidden="true" className="material-symbols-outlined pointer-events-none w-6 overflow-hidden text-[22px]">cottage</span>
           <span className="text-[11px] font-semibold">홈</span>
         </button>
 
@@ -27,7 +27,7 @@ export const BottomNav: React.FC = () => {
             activeTab === 'explore' ? 'text-primary font-bold scale-105' : 'text-on-surface-variant hover:text-on-surface'
           }`}
         >
-          <span className="material-symbols-outlined text-[22px]">explore</span>
+          <span aria-hidden="true" className="material-symbols-outlined pointer-events-none w-6 overflow-hidden text-[22px]">explore</span>
           <span className="text-[11px] font-semibold">탐색</span>
         </button>
 
@@ -41,7 +41,7 @@ export const BottomNav: React.FC = () => {
             className="w-14 h-14 rounded-full bg-primary-container flex flex-col items-center justify-center text-on-primary shadow-none ring-4 ring-surface active:scale-95 transition-all cursor-pointer"
             title="오늘의 학습 시작"
           >
-            <span className="material-symbols-outlined text-[24px]">school</span>
+            <span aria-hidden="true" className="material-symbols-outlined pointer-events-none w-6 overflow-hidden text-[24px]">school</span>
             <span className="text-[9px] font-extrabold tracking-tight">학습</span>
           </button>
         </div>
@@ -53,7 +53,7 @@ export const BottomNav: React.FC = () => {
             activeTab === 'review' ? 'text-primary font-bold scale-105' : 'text-on-surface-variant hover:text-on-surface'
           }`}
         >
-          <span className="material-symbols-outlined text-[22px]">sync_saved_locally</span>
+          <span aria-hidden="true" className="material-symbols-outlined pointer-events-none w-6 overflow-hidden text-[22px]">sync_saved_locally</span>
           <span className="text-[11px] font-semibold">복습</span>
           {unmasteredCount > 0 && (
             <span className="absolute top-1.5 right-2 px-1.5 py-0.2 rounded-full bg-secondary text-on-secondary text-[10px] font-bold shadow-none">
@@ -69,7 +69,7 @@ export const BottomNav: React.FC = () => {
             activeTab === 'profile' ? 'text-primary font-bold scale-105' : 'text-on-surface-variant hover:text-on-surface'
           }`}
         >
-          <span className="material-symbols-outlined text-[22px]">face</span>
+          <span aria-hidden="true" className="material-symbols-outlined pointer-events-none w-6 overflow-hidden text-[22px]">face</span>
           <span className="text-[11px] font-semibold">프로필</span>
         </button>
       </div>
