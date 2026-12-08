@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { AdminReviewPanel } from './AdminReviewPanel';
+import { AccountPanel } from './AccountPanel';
+import { useAuth } from '../../context/AuthContext';
 
 export const ProfileView: React.FC = () => {
+  const { session } = useAuth();
   const { user, updateUserProfile, resetDemoData, setShowOnboarding } = useApp();
 
   const [name, setName] = useState(user.name);
@@ -32,6 +35,8 @@ export const ProfileView: React.FC = () => {
           학습 목표 시간, 발음 속도, 인터페이스 설정을 관리합니다.
         </p>
       </div>
+
+      <AccountPanel />
 
       {/* User Info Header Card */}
       <div className="p-6 rounded-3xl bg-surface-container-lowest border border-white/80 shadow-xs flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
@@ -177,7 +182,7 @@ export const ProfileView: React.FC = () => {
             className="flex-1 py-3 rounded-full bg-surface-container-low text-error text-xs font-bold hover:bg-error-container/30 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <span className="material-symbols-outlined text-base">restart_alt</span>
-            <span>모든 체험 데이터 삭제 후 처음부터 시작</span>
+            <span>{session ? '계정의 학습 기록 초기화' : '모든 체험 데이터 삭제 후 처음부터 시작'}</span>
           </button>
         </div>
       </div>

@@ -2,9 +2,9 @@ import type { Question, ReviewItem, Work } from '../types';
 
 export type LearningCompletion = { workId: string; workTitle: string; completedAt: string };
 
-export const loadLearningCompletion = (): LearningCompletion | null => {
+export const loadLearningCompletion = (storage: Pick<Storage, 'getItem'> = localStorage): LearningCompletion | null => {
   try {
-    const value = JSON.parse(localStorage.getItem('ws_learning_completion') || 'null');
+    const value = JSON.parse(storage.getItem('ws_learning_completion') || 'null');
     if (typeof value?.workId === 'string' && typeof value?.workTitle === 'string' &&
         typeof value?.completedAt === 'string' && Number.isFinite(Date.parse(value.completedAt))) return value;
   } catch { /* A missing or invalid completion starts without a return-visit card. */ }

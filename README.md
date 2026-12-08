@@ -23,7 +23,7 @@
 
 - 📚 **실제 원서·영화 콘텐츠 학습**: Supabase에 등록되고 관리자가 승인(`review_status = selected`)한 문장만 서비스에 노출
 - ✍️ **3종 문제 유형**: 빈칸 채우기 / 단어 배열 / 번역 선택, 결정론적 알고리즘으로 동일 입력에 동일 결과 생성
-- 🔥 **진도·XP·스트릭 저장**: 브라우저에 발급된 익명 ID(`localStorage`)를 기준으로 Supabase에 학습 진도와 복습 목록을 백업 — 로그인 계정이 아니므로 브라우저 저장소를 지우거나 다른 브라우저/기기로 옮기면 진도가 새로 시작됩니다
+- 🔥 **진도·XP·스트릭 저장**: 비로그인 체험은 기기별로 유지하고, Google 로그인 시 진도·오답·저장 문장·오늘의 학습·최근 완주 기록을 계정별로 동기화합니다. [로그인 활성화 설정](docs/GOOGLE_LOGIN.md)이 필요합니다.
 - 🤖 **AI 문장 튜터**: Gemini 기반 대화형 튜터가 문장 해석·문법을 설명 (Edge Function)
 - 🔊 **TTS 음성 재생**: 사용자가 버튼을 눌렀을 때만 문장을 읽어주는 음성 지원 (Gemini TTS, 실패 시 브라우저 음성으로 자동 폴백)
 - 🛠️ **관리자 검수 파이프라인**: 패스코드 기반 관리자 화면에서 후보 문장 승인/거부, AI "생성 → 검증 → 저장" 문제 생성 워크플로
@@ -31,7 +31,7 @@
 
 ## 디렉터리 구조
 
-단일 React/Vite 앱(모노레포 아님)이며, 프론트엔드(`src/`)와 Supabase Edge Functions(`supabase/functions/`)가 한 저장소·한 `package.json`으로 관리됩니다. Edge Function은 Deno 런타임이라 프론트엔드와 의존성이 완전히 분리되어 있고, 프론트엔드는 REST(`fetch`)로만 호출합니다.
+단일 React/Vite 앱(모노레포 아님)이며, 프론트엔드(`src/`)와 Supabase Edge Functions(`supabase/functions/`)가 한 저장소·한 `package.json`으로 관리됩니다. Edge Function은 Deno 런타임이라 프론트엔드와 의존성이 완전히 분리되어 있습니다. 콘텐츠와 Edge Function은 REST(`fetch`), 로그인과 계정별 기록은 Supabase JS SDK를 사용합니다.
 
 ```text
 WordScene_test_package_v2/
@@ -99,7 +99,7 @@ WordScene_test_package_v2/
 
 ### 사전 요구사항
 
-- Node.js 20 이상
+- Node.js 22.12 이상
 - pnpm 10 이상 (`corepack enable` 후 자동 설치되거나 `npm i -g pnpm`)
 - Chrome, Edge 또는 Safari 최신 버전
 
@@ -268,7 +268,7 @@ VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co SUPABASE_SERVICE_ROLE_KEY=sb_
 
 ### CI/CD
 
-현재 GitHub Actions 등 PR 단계 자동화는 구성되어 있지 않습니다(`.github/workflows` 없음 — 그래서 이 README에 CI 뱃지를 넣지 않았습니다). Vercel은 `vercel.json`으로 빌드 명령만 정의하며, 배포 시점에 타입체크·테스트가 강제되지는 않습니다. PR 게이트가 필요하다면 `pnpm typecheck` → `pnpm build` → `pnpm test:e2e` 순으로 실행하는 워크플로 추가를 권장합니다.
+GitHub Actions의 `.github/workflows/verify.yml`이 PR마다 타입 검사, 계정 기록·다음 학습 단위 테스트, 빌드와 주요 Playwright 흐름을 검증합니다. 인증 테스트는 모의 응답을 사용하므로 실제 Google OAuth 설정 확인은 [로그인 설정 문서](docs/GOOGLE_LOGIN.md)를 따릅니다.
 
 ## 권장 수동 테스트 순서
 
@@ -292,7 +292,7 @@ node --version
 pnpm --version
 ```
 
-Node.js 20 이상에서 다시 실행하는 것을 권장합니다.
+Node.js 22.12 이상에서 다시 실행하는 것을 권장합니다.
 
 ### Supabase를 입력했지만 체험 데이터가 표시됨
 

@@ -1,6 +1,6 @@
 import { DailyLearning, DailyStep, loadDaily, emptyDaily, localDay } from '../utils/dailyLearning';
 import { LearningCompletion, loadLearningCompletion } from '../utils/nextLearning';
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
 import {
   UserProfile,
   UserTodayStatus,
@@ -26,6 +26,10 @@ import { loadContentCatalog, localCatalog } from '../lib/contentService';
 import { getDeviceId } from '../lib/deviceId';
 import { deleteProgress, loadProgress, syncProgress, RemoteProgress } from '../lib/progressService';
 import { calculateSM2, isItemDueForReview } from '../utils/srs';
+import { useAuth, GUEST_IMPORT_KEY } from './AuthContext';
+import { learningStorage } from '../lib/learningStorage';
+import { AccountProgress, loadAccountProgress, saveAccountProgress, deleteAccountProgress } from '../lib/accountProgress';
+import { mergeGuestProgress } from '../utils/mergeLearning';
 
 interface AppContextType {
   learningCompletion: LearningCompletion | null;
@@ -93,14 +97,30 @@ const freshWorks = (items: Work[]): Work[] => items.map(work => ({
   completedSentences: 0,
 }));
 
+const readStored = <T,>(storage: Pick<Storage, 'getItem'>, key: string, fallback: T): T => {
+  try { return JSON.parse(storage.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [learningCompletion, setLearningCompletion] = useState<LearningCompletion | null>(loadLearningCompletion);
+  const { session, signOut } = useAuth();
+  const accountId = session?.user.id;
+  const storage = useMemo(() => learningStorage(accountId), [accountId]);
+  const initialProgress = useMemo(() => readStored<Record<string, number>>(storage, 'ws_work_progress', {}), [storage]);
+  const [storedWorkProgress, setStoredWorkProgress] = useState(initialProgress);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [retrySync, setRetrySync] = useState(0);
+  const [retrySave, setRetrySave] = useState(0);
+  const [accountLoading, setAccountLoading] = useState(Boolean(accountId));
+  const resetting = useRef(false);
+
+  const [learningCompletion, setLearningCompletion] = useState<LearningCompletion | null>(() => loadLearningCompletion(storage));
   useEffect(() => {
-    if (learningCompletion) localStorage.setItem('ws_learning_completion', JSON.stringify(learningCompletion));
+    if (learningCompletion) storage.setItem('ws_learning_completion', JSON.stringify(learningCompletion));
+    else storage.removeItem('ws_learning_completion');
   }, [learningCompletion]);
-  const [dailyLearning, setDailyLearning] = useState<DailyLearning>(loadDaily);
+  const [dailyLearning, setDailyLearning] = useState<DailyLearning>(() => loadDaily(storage));
   const completeDailyStep = (step: DailyStep) => setDailyLearning(prev => ({ ...(prev.date === localDay() ? prev : emptyDaily()), [step]: true }));
-  useEffect(() => { localStorage.setItem('ws_daily_learning', JSON.stringify(dailyLearning)); }, [dailyLearning]);
+  useEffect(() => { storage.setItem('ws_daily_learning', JSON.stringify(dailyLearning)); }, [dailyLearning]);
   useEffect(() => {
     const refresh = () => setDailyLearning(prev => prev.date === localDay() ? prev : emptyDaily());
     const timer = window.setInterval(refresh, 30000);
@@ -110,27 +130,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const [user, setUser] = useState<UserProfile>(() => {
-    const saved = localStorage.getItem('ws_user');
+    const saved = storage.getItem('ws_user');
     if (saved) {
-      try { return JSON.parse(saved); } catch {}
+      try { return { ...FRESH_PROFILE, ...JSON.parse(saved) }; } catch {}
     }
-    return FRESH_PROFILE;
+    return { ...FRESH_PROFILE, name: session?.user.user_metadata?.full_name || FRESH_PROFILE.name };
   });
 
   const [todayStatus, setTodayStatus] = useState<UserTodayStatus>('not_started');
-  const [works, setWorks] = useState<Work[]>(() => freshWorks(INITIAL_WORKS));
+  const [works, setWorks] = useState<Work[]>(() => freshWorks(INITIAL_WORKS).map(w => ({ ...w, completedSentences: initialProgress[w.id] ?? 0 })));
   const [questionsByWork, setQuestionsByWork] = useState<Record<string, Question[]>>(() => localCatalog().questionsByWork);
   const [activeSession, setActiveSession] = useState<LearningSession | null>(null);
   const [lastResult, setLastResult] = useState<SessionResult | null>(null);
   const [reviewItems, setReviewItems] = useState<ReviewItem[]>(() => {
-    const saved = localStorage.getItem('ws_reviews');
+    const saved = storage.getItem('ws_reviews');
     if (saved) {
       try { return JSON.parse(saved); } catch {}
     }
     return [];
   });
   const [savedSentences, setSavedSentences] = useState<SavedSentence[]>(() => {
-    const saved = localStorage.getItem('ws_saved');
+    const saved = storage.getItem('ws_saved');
     if (saved) {
       try { return JSON.parse(saved); } catch {}
     }
@@ -152,19 +172,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [deviceId] = useState<string>(() => getDeviceId());
   const [hasHydratedRemote, setHasHydratedRemote] = useState(false);
-  const remoteProgressRef = useRef<RemoteProgress | null>(null);
+  const remoteProgressRef = useRef<RemoteProgress | null>({ totalXp: user.totalXp, streakDays: user.streakDays, workProgress: initialProgress });
 
   // Sync to local storage
   useEffect(() => {
-    localStorage.setItem('ws_user', JSON.stringify(user));
+    storage.setItem('ws_user', JSON.stringify(user));
   }, [user]);
 
   useEffect(() => {
-    localStorage.setItem('ws_reviews', JSON.stringify(reviewItems));
+    storage.setItem('ws_reviews', JSON.stringify(reviewItems));
   }, [reviewItems]);
 
   useEffect(() => {
-    localStorage.setItem('ws_saved', JSON.stringify(savedSentences));
+    storage.setItem('ws_saved', JSON.stringify(savedSentences));
   }, [savedSentences]);
 
   useEffect(() => {
@@ -183,37 +203,94 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { active = false; };
   }, []);
 
-  // Pull remote progress (anonymous device sync) and merge into local state
+  // Keep progress for temporarily unavailable catalog entries when saving a fallback catalog.
+  const workProgress = useMemo(() => ({ ...storedWorkProgress, ...Object.fromEntries(works.map(w => [w.id, w.completedSentences])) }), [storedWorkProgress, works]);
+  const snapshot: AccountProgress = useMemo(() => ({ user, workProgress, reviews: reviewItems, saved: savedSentences, daily: dailyLearning, completion: learningCompletion }), [user, workProgress, reviewItems, savedSentences, dailyLearning, learningCompletion]);
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
+  useEffect(() => {
+    storage.setItem('ws_work_progress', JSON.stringify(workProgress));
+    remoteProgressRef.current = { totalXp: user.totalXp, streakDays: user.streakDays, workProgress };
+  }, [workProgress, user.totalXp, user.streakDays, storage]);
+
+  // Remounting AppProvider on identity changes isolates all local state and cancels stale reads.
   useEffect(() => {
     let active = true;
-    loadProgress(deviceId).then(remote => {
-      if (!active) return;
-      remoteProgressRef.current = remote;
-      if (remote) {
-        setUser(prev => ({ ...prev, totalXp: remote.totalXp, streakDays: remote.streakDays }));
-        setWorks(prev => prev.map(w => ({
-          ...w,
-          completedSentences: remote.workProgress[w.id] ?? w.completedSentences,
-        })));
+    const hydrate = async () => {
+      if (accountId) {
+        try {
+          const remote = await loadAccountProgress(accountId);
+          if (!active) return;
+          let merged = storage.getItem('ws_account_dirty') === 'yes' ? snapshotRef.current : remote ?? snapshotRef.current;
+          if (!merged.user || !Array.isArray(merged.reviews) || !Array.isArray(merged.saved) || !merged.daily || !merged.workProgress) throw new Error('Invalid snapshot');
+          const importTarget = sessionStorage.getItem(GUEST_IMPORT_KEY);
+          if (importTarget === 'yes') sessionStorage.setItem(GUEST_IMPORT_KEY, accountId);
+          if (importTarget === 'yes' || importTarget === accountId) {
+            const guestStorage = learningStorage();
+            const guest: AccountProgress = {
+              user: readStored(guestStorage, 'ws_user', FRESH_PROFILE),
+              workProgress: readStored(guestStorage, 'ws_work_progress', {}),
+              reviews: readStored(guestStorage, 'ws_reviews', []), saved: readStored(guestStorage, 'ws_saved', []),
+              daily: loadDaily(guestStorage), completion: loadLearningCompletion(guestStorage),
+            };
+            merged = mergeGuestProgress(merged, guest);
+            // Only consume the import after a successful account write. Retrying uses maxima/unions.
+            await saveAccountProgress(accountId, merged);
+            if (!active) return;
+            sessionStorage.removeItem(GUEST_IMPORT_KEY);
+            guestStorage.clear();
+            localStorage.removeItem('ws_device_id');
+          }
+          if (!active) return;
+          remoteProgressRef.current = { totalXp: merged.user.totalXp, streakDays: merged.user.streakDays, workProgress: merged.workProgress };
+          setUser(merged.user); setReviewItems(merged.reviews); setSavedSentences(merged.saved);
+          setDailyLearning(merged.daily.date === localDay() ? merged.daily : emptyDaily());
+          setLearningCompletion(merged.completion);
+          setStoredWorkProgress(merged.workProgress);
+          setWorks(prev => prev.map(w => ({ ...w, completedSentences: Math.min(w.totalSentences, merged.workProgress[w.id] ?? 0) })));
+          setHasHydratedRemote(true); setSyncError(null);
+        } catch {
+          if (active) setSyncError('계정 기록을 불러오지 못했어요. 이 기기의 기록은 유지됩니다.');
+        } finally { if (active) setAccountLoading(false); }
+      } else {
+        const remote = await loadProgress(deviceId);
+        if (!active) return;
+        if (remote) {
+          const workProgress = { ...snapshotRef.current.workProgress };
+          for (const [id, count] of Object.entries(remote.workProgress)) workProgress[id] = Math.max(workProgress[id] ?? 0, count);
+          remoteProgressRef.current = { ...remote, workProgress };
+          setStoredWorkProgress(workProgress);
+          setUser(prev => ({ ...prev, totalXp: Math.max(prev.totalXp, remote.totalXp), streakDays: Math.max(prev.streakDays, remote.streakDays) }));
+          setWorks(prev => prev.map(w => ({ ...w, completedSentences: workProgress[w.id] ?? w.completedSentences })));
+        }
+        setHasHydratedRemote(true);
       }
-      setHasHydratedRemote(true);
-    });
+    };
+    void hydrate();
     return () => { active = false; };
-  }, [deviceId]);
+  }, [accountId, deviceId, retrySync]);
 
-  // Push local progress to Supabase once remote hydration has completed,
-  // debounced so rapid state changes don't spam the network.
   useEffect(() => {
     if (!hasHydratedRemote) return;
+    if (accountId) storage.setItem('ws_account_dirty', 'yes');
+    let active = true;
     const timer = setTimeout(() => {
-      syncProgress(deviceId, {
-        totalXp: user.totalXp,
-        streakDays: user.streakDays,
-        workProgress: Object.fromEntries(works.map(w => [w.id, w.completedSentences])),
-      });
+      if (resetting.current) return;
+      if (accountId) {
+        const pending = snapshotRef.current;
+        saveAccountProgress(accountId, pending).then(() => {
+          if (active) {
+            if (snapshotRef.current === pending) storage.removeItem('ws_account_dirty');
+            setSyncError(null);
+          }
+        }).catch(() => { if (active) setSyncError('계정에 저장하지 못했어요. 이 기기에 기록을 보관하고 있어요.'); });
+      } else {
+        const current = snapshotRef.current;
+        void syncProgress(deviceId, { totalXp: current.user.totalXp, streakDays: current.user.streakDays, workProgress: current.workProgress });
+      }
     }, 800);
-    return () => clearTimeout(timer);
-  }, [user.totalXp, user.streakDays, works, hasHydratedRemote, deviceId]);
+    return () => { active = false; clearTimeout(timer); };
+  }, [snapshot, hasHydratedRemote, accountId, deviceId, retrySave]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -490,13 +567,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const resetDemoData = async () => {
-    const approved = window.confirm('학습 진도, XP, 스트릭, 오답·저장 문장과 온보딩 기록을 모두 삭제하고 처음부터 시작할까요?');
+    const approved = window.confirm(accountId
+      ? '로그인한 계정의 학습 진도, XP, 스트릭, 오답·저장 문장과 완주 기록을 서버와 이 기기에서 삭제할까요? 다른 기기에도 초기화가 반영됩니다. 구글 로그인 계정은 유지됩니다.'
+      : '학습 진도, XP, 스트릭, 오답·저장 문장과 온보딩 기록을 모두 삭제하고 처음부터 시작할까요?');
     if (!approved) return;
 
-    await deleteProgress(deviceId);
-    Object.keys(localStorage)
-      .filter(key => key.startsWith('ws_'))
-      .forEach(key => localStorage.removeItem(key));
+    resetting.current = true;
+    try {
+      if (accountId) await deleteAccountProgress(accountId);
+      else await deleteProgress(deviceId);
+    } catch {
+      resetting.current = false;
+      showToast('계정 기록을 삭제하지 못했어요. 다시 시도해 주세요.');
+      return;
+    }
+    storage.clear();
+    storage.removeItem('ws_account_dirty');
+    sessionStorage.removeItem(GUEST_IMPORT_KEY);
     window.location.reload();
   };
 
@@ -546,7 +633,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateUserProfile,
       }}
     >
-      {children}
+      {accountLoading ? <p role="status" className="p-8 text-center">계정 학습 기록을 불러오는 중…</p> : <>
+        {syncError && <div role="alert" className="sticky top-16 z-50 p-4 bg-error-container text-on-error-container text-sm">{syncError} <button onClick={() => {
+          if (hasHydratedRemote) setRetrySave(n => n + 1);
+          else { setAccountLoading(true); setRetrySync(n => n + 1); }
+        }} className="underline font-bold">다시 연결</button>
+          {!hasHydratedRemote && <button onClick={() => void signOut()} className="ml-4 underline">로그아웃</button>}
+        </div>}
+        {(!accountId || hasHydratedRemote) && children}
+      </>}
     </AppContext.Provider>
   );
 };

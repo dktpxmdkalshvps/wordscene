@@ -11,9 +11,11 @@
     "clean": "rm -rf dist server.js",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
-    "test:next-learning": "node --import tsx --test tests/unit/next-learning.ts"
+    "test:next-learning": "node --import tsx --test tests/unit/next-learning.ts",
+    "test:account-learning": "node --import tsx --test tests/unit/account-learning.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
     "canvas-confetti": "^1.9.4",
@@ -37,5 +39,8 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
