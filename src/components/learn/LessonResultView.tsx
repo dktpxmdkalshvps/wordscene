@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { useApp } from '../../context/AppContext';
+import { NextLearningCard } from '../common/NextLearningCard';
 
 export const LessonResultView: React.FC = () => {
   const { lastResult, setActiveTab, startReviewSession, resetDemoData, user, dismissResult } = useApp();
@@ -70,6 +71,8 @@ export const LessonResultView: React.FC = () => {
           <span className="text-lg font-extrabold text-secondary">{user.streakDays}일차</span>
         </div>
       </div>
+
+      <NextLearningCard afterCompletion />
 
       {/* Question Results Breakdown */}
       <div className="rounded-3xl p-5 bg-surface-container-lowest border border-white/80 shadow-xs space-y-3">
