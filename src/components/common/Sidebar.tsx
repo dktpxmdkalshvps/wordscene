@@ -1,11 +1,13 @@
 import React from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { BrandLogo } from './BrandLogo';
 
 export const Sidebar: React.FC = () => {
+  const { session } = useAuth();
   const { activeTab, setActiveTab, reviewItems, user, setShowOnboarding } = useApp();
 
-  const unmasteredCount = reviewItems.filter(r => !r.mastered).length;
+  const unmasteredCount = session ? reviewItems.filter(r => !r.mastered).length : 0;
 
   const navItems = [
     { id: 'home', label: '홈', icon: 'home' },
@@ -65,13 +67,13 @@ export const Sidebar: React.FC = () => {
           >
             <div className="relative">
               <div className="w-9 h-9 rounded-full bg-secondary-container/40 flex items-center justify-center text-on-secondary-container font-extrabold text-sm">
-                {user.level}
+                {session ? user.level : 'G'}
               </div>
               <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-primary-container rounded-full border-2 border-surface-container-lowest"></span>
             </div>
             <div className="flex flex-col">
-              <span className="text-xs font-bold text-on-surface">{user.name}</span>
-              <span className="text-[11px] text-on-surface-variant">내 프로필</span>
+              <span className="text-xs font-bold text-on-surface">{session ? user.name : '로그인 없이 학습 중'}</span>
+              <span className="text-[11px] text-on-surface-variant">{session ? '내 프로필' : '로그인하고 기록 저장'}</span>
             </div>
           </div>
 

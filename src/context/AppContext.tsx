@@ -23,16 +23,16 @@ import {
   HERO_SENTENCE
 } from '../data/mockData';
 import { loadContentCatalog, localCatalog } from '../lib/contentService';
-import { getDeviceId } from '../lib/deviceId';
-import { deleteProgress, loadProgress, syncProgress, RemoteProgress } from '../lib/progressService';
+import type { RemoteProgress } from '../lib/progressService';
 import { calculateSM2, isItemDueForReview } from '../utils/srs';
-import { useAuth, GUEST_IMPORT_KEY } from './AuthContext';
-import { learningStorage } from '../lib/learningStorage';
+import { useAuth, GUEST_IMPORT_KEY, GUEST_SNAPSHOT_KEY } from './AuthContext';
+import { createMemoryStorage, learningStorage } from '../lib/learningStorage';
 import { AccountProgress, loadAccountProgress, saveAccountProgress, deleteAccountProgress } from '../lib/accountProgress';
 import { mergeGuestProgress } from '../utils/mergeLearning';
 
 interface AppContextType {
   learningCompletion: LearningCompletion | null;
+  getGuestProgress: () => AccountProgress | undefined;
   dailyLearning: DailyLearning;
   completeDailyStep: (step: DailyStep) => void;
   user: UserProfile;
@@ -104,7 +104,7 @@ const readStored = <T,>(storage: Pick<Storage, 'getItem'>, key: string, fallback
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session, signOut } = useAuth();
   const accountId = session?.user.id;
-  const storage = useMemo(() => learningStorage(accountId), [accountId]);
+  const storage = useMemo(() => accountId ? learningStorage(accountId) : learningStorage(undefined, createMemoryStorage()), [accountId]);
   const initialProgress = useMemo(() => readStored<Record<string, number>>(storage, 'ws_work_progress', {}), [storage]);
   const [storedWorkProgress, setStoredWorkProgress] = useState(initialProgress);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -170,7 +170,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Every visit starts at the landing page, including returning learners.
   const [showOnboarding, setShowOnboarding] = useState<boolean>(true);
 
-  const [deviceId] = useState<string>(() => getDeviceId());
   const [hasHydratedRemote, setHasHydratedRemote] = useState(false);
   const remoteProgressRef = useRef<RemoteProgress | null>({ totalXp: user.totalXp, streakDays: user.streakDays, workProgress: initialProgress });
 
@@ -233,11 +232,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               reviews: readStored(guestStorage, 'ws_reviews', []), saved: readStored(guestStorage, 'ws_saved', []),
               daily: loadDaily(guestStorage), completion: loadLearningCompletion(guestStorage),
             };
-            merged = mergeGuestProgress(merged, guest);
+            const pending = readStored<AccountProgress | null>(sessionStorage, GUEST_SNAPSHOT_KEY, null);
+            const incoming = pending?.user && Array.isArray(pending.reviews) && Array.isArray(pending.saved) && pending.daily && pending.workProgress
+              ? mergeGuestProgress(guest, pending) : guest;
+            merged = mergeGuestProgress(merged, incoming);
             // Only consume the import after a successful account write. Retrying uses maxima/unions.
             await saveAccountProgress(accountId, merged);
             if (!active) return;
             sessionStorage.removeItem(GUEST_IMPORT_KEY);
+            sessionStorage.removeItem(GUEST_SNAPSHOT_KEY);
             guestStorage.clear();
             localStorage.removeItem('ws_device_id');
           }
@@ -253,44 +256,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (active) setSyncError('계정 기록을 불러오지 못했어요. 이 기기의 기록은 유지됩니다.');
         } finally { if (active) setAccountLoading(false); }
       } else {
-        const remote = await loadProgress(deviceId);
-        if (!active) return;
-        if (remote) {
-          const workProgress = { ...snapshotRef.current.workProgress };
-          for (const [id, count] of Object.entries(remote.workProgress)) workProgress[id] = Math.max(workProgress[id] ?? 0, count);
-          remoteProgressRef.current = { ...remote, workProgress };
-          setStoredWorkProgress(workProgress);
-          setUser(prev => ({ ...prev, totalXp: Math.max(prev.totalXp, remote.totalXp), streakDays: Math.max(prev.streakDays, remote.streakDays) }));
-          setWorks(prev => prev.map(w => ({ ...w, completedSentences: workProgress[w.id] ?? w.completedSentences })));
-        }
         setHasHydratedRemote(true);
       }
     };
     void hydrate();
     return () => { active = false; };
-  }, [accountId, deviceId, retrySync]);
+  }, [accountId, retrySync]);
 
   useEffect(() => {
-    if (!hasHydratedRemote) return;
-    if (accountId) storage.setItem('ws_account_dirty', 'yes');
+    if (!hasHydratedRemote || !accountId) return;
+    storage.setItem('ws_account_dirty', 'yes');
     let active = true;
     const timer = setTimeout(() => {
       if (resetting.current) return;
-      if (accountId) {
-        const pending = snapshotRef.current;
-        saveAccountProgress(accountId, pending).then(() => {
-          if (active) {
-            if (snapshotRef.current === pending) storage.removeItem('ws_account_dirty');
-            setSyncError(null);
-          }
-        }).catch(() => { if (active) setSyncError('계정에 저장하지 못했어요. 이 기기에 기록을 보관하고 있어요.'); });
-      } else {
-        const current = snapshotRef.current;
-        void syncProgress(deviceId, { totalXp: current.user.totalXp, streakDays: current.user.streakDays, workProgress: current.workProgress });
-      }
+      const pending = snapshotRef.current;
+      saveAccountProgress(accountId, pending).then(() => {
+        if (active) {
+          if (snapshotRef.current === pending) storage.removeItem('ws_account_dirty');
+          setSyncError(null);
+        }
+      }).catch(() => { if (active) setSyncError('계정에 저장하지 못했어요. 이 기기에 기록을 보관하고 있어요.'); });
     }, 800);
     return () => { active = false; clearTimeout(timer); };
-  }, [snapshot, hasHydratedRemote, accountId, deviceId, retrySave]);
+  }, [snapshot, hasHydratedRemote, accountId, retrySave]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -350,6 +338,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const startReviewSession = () => {
+    if (!accountId) { setActiveTab('review'); return; }
     const unmastered = reviewItems.filter(r => !r.mastered);
     if (unmastered.length === 0) {
       showToast('복습할 오답 항목이 없습니다! 랜덤 문장을 추천해요.');
@@ -535,6 +524,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleSaveSentence = (sentence: { id: string; english: string; korean: string; workTitle: string; author?: string; highlightWord?: string }) => {
+    if (!accountId) { showToast('로그인하면 문장을 저장할 수 있어요.'); return; }
     if (isSentenceSaved(sentence.id)) {
       setSavedSentences(prev => prev.filter(s => s.sentenceId !== sentence.id));
       showToast('저장한 문장에서 보관을 해제했습니다.');
@@ -556,17 +546,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const markReviewMastered = (reviewId: string) => {
+    if (!accountId) return;
     setReviewItems(prev => prev.filter(r => r.id !== reviewId));
     showToast('오답 문장을 완벽히 마스터했습니다! +15 XP 획득 ✨');
     setUser(prev => ({ ...prev, totalXp: prev.totalXp + 15 }));
   };
 
   const deleteSavedSentence = (saveId: string) => {
+    if (!accountId) return;
     setSavedSentences(prev => prev.filter(s => s.id !== saveId));
     showToast('문장 보관을 해제했습니다.');
   };
 
   const resetDemoData = async () => {
+    if (!accountId) return;
     const approved = window.confirm(accountId
       ? '로그인한 계정의 학습 진도, XP, 스트릭, 오답·저장 문장과 완주 기록을 서버와 이 기기에서 삭제할까요? 다른 기기에도 초기화가 반영됩니다. 구글 로그인 계정은 유지됩니다.'
       : '학습 진도, XP, 스트릭, 오답·저장 문장과 온보딩 기록을 모두 삭제하고 처음부터 시작할까요?');
@@ -574,8 +567,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     resetting.current = true;
     try {
-      if (accountId) await deleteAccountProgress(accountId);
-      else await deleteProgress(deviceId);
+      await deleteAccountProgress(accountId);
     } catch {
       resetting.current = false;
       showToast('계정 기록을 삭제하지 못했어요. 다시 시도해 주세요.');
@@ -596,6 +588,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         learningCompletion,
+        getGuestProgress: () => accountId ? undefined : snapshotRef.current,
         dailyLearning,
         completeDailyStep,
         user,

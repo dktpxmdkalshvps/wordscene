@@ -60,12 +60,18 @@ test('restores the account without importing unrelated guest records, then isola
   await openProfile(page);
   await expect(page.getByRole('region', { name: '로그인 계정' })).not.toContainText('learner@example.test');
   await expect(page.getByRole('button', { name: 'Google로 계속하기' })).toBeVisible();
-  // The guest remains a separate learner; account A's profile is not exposed.
-  await expect(page.getByText(/레벨 1 · 300 XP/)).toBeVisible();
+  await expect(page.getByText(/레벨 1 ·/)).toHaveCount(0);
+  await expect(page.getByText('개인 프로필과 학습 설정은 로그인 후 확인할 수 있어요.')).toBeVisible();
 });
 
 test('imports guest records once and only clears them after successful account save', async ({ page }) => {
   await seedSession(page, true);
+  await page.addInitScript(snapshot => {
+    if (!sessionStorage.getItem('ws_visit_payload_seeded')) {
+      sessionStorage.setItem('ws_visit_payload_seeded', 'yes');
+      sessionStorage.setItem('ws_pending_guest_snapshot', JSON.stringify(snapshot));
+    }
+  }, { ...remote, user: { ...profile, totalXp: 450 } });
   const saved: { snapshot: AccountProgress | null } = { snapshot: null };
   await page.route('**/rest/v1/user_progress**', route => {
     if (route.request().method() === 'GET') return route.fulfill({ json: { snapshot: saved.snapshot ?? remote } });
@@ -77,13 +83,14 @@ test('imports guest records once and only clears them after successful account s
   });
   await page.goto('/');
   await openProfile(page);
-  await expect(page.getByText(/레벨 1 · 300 XP/)).toBeVisible();
+  await expect(page.getByText(/레벨 1 · 450 XP/)).toBeVisible();
   expect(saved.snapshot?.reviews).toHaveLength(1);
   expect(await page.evaluate(() => sessionStorage.getItem('ws_pending_guest_import'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('ws_pending_guest_snapshot'))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('ws_reviews'))).toBeNull();
   await page.reload();
   await openProfile(page);
-  await expect(page.getByText(/레벨 1 · 300 XP/)).toBeVisible();
+  await expect(page.getByText(/레벨 1 · 450 XP/)).toBeVisible();
   expect(saved.snapshot?.reviews).toHaveLength(1);
 });
 

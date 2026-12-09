@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { answerCurrentQuestion, blockSupabase, dismissOnboarding, isInLearningSession } from './helpers';
+import { answerCurrentQuestion, accountKey, seedAccount, blockSupabase, dismissOnboarding, isInLearningSession } from './helpers';
 
 // The happy path: onboarding -> start a lesson -> answer every question type
 // (fill_blank, word_order, translation_match, source_guess all appear in the
@@ -43,6 +43,7 @@ for (const { tab, target } of completionDestinations) {
   test(`mobile result navigation opens ${tab}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await blockSupabase(page);
+    await seedAccount(page);
     await page.goto('/');
     await dismissOnboarding(page);
     await page.getByRole('button', { name: /퀴즈 풀기/ }).click();
@@ -56,7 +57,7 @@ for (const { tab, target } of completionDestinations) {
     await page.reload();
     await dismissOnboarding(page);
     await expect(page.getByText('학습을 완주했어요')).toHaveCount(0);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ws_user')!).totalXp)).toBeGreaterThan(0);
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).totalXp, accountKey('ws_user'))).toBeGreaterThan(0);
   });
 }
 test('desktop navigation leaves results and return-home action uses lemon theme', async ({ page }) => {

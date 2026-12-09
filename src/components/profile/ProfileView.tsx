@@ -24,6 +24,8 @@ export const ProfileView: React.FC = () => {
     });
   };
 
+  if (!session) return <div className="max-w-xl mx-auto px-4 py-6"><AccountPanel /><div className="mt-4"><p className="text-sm text-on-surface-variant">개인 프로필과 학습 설정은 로그인 후 확인할 수 있어요.</p></div></div>;
+
   return (
     <div className="w-full max-w-[800px] mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Title */}

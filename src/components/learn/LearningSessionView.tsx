@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { Question, QuestionType } from '../../types';
 import { speakEnglishText } from '../../utils/speech';
 import { AiTutorPanel } from './AiTutorPanel';
 
 export const LearningSessionView: React.FC = () => {
+  const { session } = useAuth();
   const {
     activeSession,
     submitSessionAnswer,
@@ -137,7 +139,7 @@ export const LearningSessionView: React.FC = () => {
             className={`p-2 rounded-full transition-colors cursor-pointer ${
               isSaved ? 'text-secondary' : 'text-on-surface-variant hover:text-on-surface'
             }`}
-            title={isSaved ? '문장 보관됨' : '단어장에 문장 저장'}
+            title={!session ? '로그인하면 문장을 저장할 수 있어요' : isSaved ? '문장 보관됨' : '단어장에 문장 저장'}
           >
             <span
               className="material-symbols-outlined text-2xl"
