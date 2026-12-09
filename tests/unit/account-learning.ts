@@ -3,7 +3,15 @@ import { test } from 'node:test';
 import type { AccountProgress } from '../../src/lib/accountProgress';
 import { INITIAL_REVIEWS, INITIAL_SAVED } from '../../src/data/mockData';
 import { mergeGuestProgress } from '../../src/utils/mergeLearning';
-import { learningStorage, LEARNING_KEYS } from '../../src/lib/learningStorage';
+import { createMemoryStorage, learningStorage, LEARNING_KEYS } from '../../src/lib/learningStorage';
+
+test('guest visit state is ephemeral and cannot restore a previous visit', () => {
+  const firstVisit = learningStorage(undefined, createMemoryStorage());
+  firstVisit.setItem('ws_user', JSON.stringify({ totalXp: 150 }));
+  assert.equal(firstVisit.getItem('ws_user'), '{"totalXp":150}');
+  const nextVisit = learningStorage(undefined, createMemoryStorage());
+  assert.equal(nextVisit.getItem('ws_user'), null);
+});
 
 const snapshot = (): AccountProgress => ({
   user: { name: '계정', level: 1, levelTitle: '첫 문장', totalXp: 100, streakDays: 2, targetDailyMinutes: 10, selectedLanguage: '영어', soundEnabled: true, speechRate: 0.9 },

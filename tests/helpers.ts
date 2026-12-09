@@ -1,4 +1,30 @@
 import { expect, Page } from '@playwright/test';
+import type { AccountProgress } from '../src/lib/accountProgress';
+
+export const TEST_ACCOUNT_ID = '33333333-3333-4333-8333-333333333333';
+export const accountKey = (key: string) => `ws_account:${TEST_ACCOUNT_ID}:${key}`;
+export const seedAccount = async (page: Page, initial: Partial<AccountProgress> = {}) => {
+  const state = { snapshot: {
+    user: { name: '학습자', level: 1, levelTitle: '첫 문장', totalXp: 0, streakDays: 0, targetDailyMinutes: 10, selectedLanguage: '영어', soundEnabled: true, speechRate: 0.9 },
+    workProgress: {}, reviews: [], saved: [], daily: { date: '2000-01-01', reading: false, quiz: false, review: false }, completion: null,
+    ...initial,
+  } as AccountProgress };
+  const user = { id: TEST_ACCOUNT_ID, aud: 'authenticated', role: 'authenticated', email: 'test@example.test', user_metadata: {}, app_metadata: { provider: 'google' }, created_at: '2026-01-01T00:00:00Z' };
+  const token = `${Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: user.id, exp: 4102444800, role: 'authenticated' })).toString('base64url')}.dGVzdA`;
+  await page.addInitScript(({ user, token }) => {
+    if (sessionStorage.getItem('ws_account_test_seeded')) return;
+    sessionStorage.setItem('ws_account_test_seeded', 'yes');
+    localStorage.setItem('sb-wordscene-e2e-auth-token', JSON.stringify({ access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_at: 4102444800, expires_in: 3600, user }));
+  }, { user, token });
+  await page.route('**/auth/v1/user', route => route.fulfill({ json: user }));
+  await page.route('**/rest/v1/user_progress**', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { snapshot: state.snapshot } });
+    if (route.request().method() === 'DELETE') return route.fulfill({ status: 204 });
+    state.snapshot = route.request().postDataJSON().snapshot;
+    return route.fulfill({ status: 201, body: '' });
+  });
+  return state;
+};
 
 export const dismissOnboarding = async (page: Page) => {
   const cta = page.getByRole('button', { name: '학습 홈으로 바로 가기', exact: true });

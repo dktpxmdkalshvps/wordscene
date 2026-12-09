@@ -12,8 +12,11 @@ import { LessonResultView } from '../learn/LessonResultView';
 import { ReviewCenterView } from '../review/ReviewCenterView';
 import { HistoryView } from '../history/HistoryView';
 import { ProfileView } from '../profile/ProfileView';
+import { useAuth } from '../../context/AuthContext';
+import { LoginPrompt } from '../common/LoginPrompt';
 
 export const AppShell: React.FC = () => {
+  const { session } = useAuth();
   const { activeSession, lastResult, activeTab, showOnboarding } = useApp();
 
   if (showOnboarding) {
@@ -58,8 +61,8 @@ export const AppShell: React.FC = () => {
         {activeTab === 'home' && <HomeView />}
         {activeTab === 'explore' && <ExploreView />}
         {activeTab === 'learn' && <HomeView />}
-        {activeTab === 'review' && <ReviewCenterView />}
-        {activeTab === 'history' && <HistoryView />}
+        {activeTab === 'review' && (session ? <ReviewCenterView /> : <div className="max-w-xl mx-auto px-4 py-6"><LoginPrompt title="오답 복습은 로그인 후 이용해요" /></div>)}
+        {activeTab === 'history' && (session ? <HistoryView /> : <div className="max-w-xl mx-auto px-4 py-6"><LoginPrompt title="나의 학습 기록은 로그인 후 확인해요" /></div>)}
         {activeTab === 'profile' && <ProfileView />}
       </main>
 

@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { getNextLearning } from '../../utils/nextLearning';
+import { useAuth } from '../../context/AuthContext';
 
 export const NextLearningCard = ({ afterCompletion = false }: { afterCompletion?: boolean }) => {
+  const { session } = useAuth();
   const { learningCompletion, reviewItems, works, questionsByWork, startReviewSession, startWorkLesson, setActiveTab } = useApp();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -11,7 +13,7 @@ export const NextLearningCard = ({ afterCompletion = false }: { afterCompletion?
     window.addEventListener('focus', refresh);
     return () => { clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, []);
-  if (!learningCompletion) return null;
+  if (!session || !learningCompletion) return null;
   const { dueCount, nextReviewAt, nextWork } = getNextLearning(reviewItems, works, questionsByWork, learningCompletion, now);
   const reviewDate = nextReviewAt ? new Intl.DateTimeFormat('ko-KR', {
     month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit',

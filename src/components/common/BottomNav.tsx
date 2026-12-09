@@ -1,10 +1,12 @@
 import React from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 
 export const BottomNav: React.FC = () => {
+  const { session } = useAuth();
   const { activeTab, setActiveTab, reviewItems, startDailyLesson } = useApp();
 
-  const unmasteredCount = reviewItems.filter(r => !r.mastered).length;
+  const unmasteredCount = session ? reviewItems.filter(r => !r.mastered).length : 0;
 
   return (
     <nav aria-label="주 메뉴" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest/90 backdrop-blur-2xl border-t border-surface-container-high/60 shadow-none pb-safe">

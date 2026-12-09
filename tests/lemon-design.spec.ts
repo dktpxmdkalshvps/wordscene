@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { answerCurrentQuestion, blockSupabase, dismissOnboarding, isInLearningSession } from './helpers';
+import { answerCurrentQuestion, seedAccount, accountKey, blockSupabase, dismissOnboarding, isInLearningSession } from './helpers';
 
 for (const width of [360, 1280]) {
   test(`lemon landing and empty garden at ${width}px`, async ({ page }) => {
@@ -13,7 +13,8 @@ for (const width of [360, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.locator('#top').scrollIntoViewIfNeeded();
     await dismissOnboarding(page);
-    await expect(page.getByText('첫 문장을 심어주세요')).toBeVisible();
+    await expect(page.getByRole('region', { name: '학습 기록 로그인 안내' })).toBeVisible();
+    await expect(page.getByText('나의 문장 정원', { exact: true })).toHaveCount(0);
     await expect(page.locator('.lemon-flower')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect.poll(() => page.locator('.lemon-lumi').first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
@@ -34,10 +35,10 @@ for (const width of [360, 1280]) {
     await expect(page.locator('header button[title="연속 학습 기록 보기"]')).toHaveCount(0);
     await expect(page.locator('header button[title="경험치 및 레벨 보기"]')).toHaveCount(0);
     await expect(page.locator('aside')).not.toContainText('XP');
-    await page.getByRole('button', { name: /탐색/ }).click();
+    await page.getByRole('navigation', { name: '주 메뉴', exact: true }).getByRole('button', { name: /탐색/ }).click();
     await expect(visibleLogo).toBeVisible();
     await visibleLogo.click();
-    await expect(page.getByRole('heading', { name: /님의 오늘/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /오늘의 문장 학습/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
@@ -57,6 +58,7 @@ test('three onboarding pages follow the reference and enter home', async ({ page
 
 test('daily card counts only completed reading quiz and review, persists and resets by date', async ({ page }) => {
   await blockSupabase(page);
+  const account = await seedAccount(page);
   await page.goto('/');
   await dismissOnboarding(page);
   const progress = page.locator('.reference-daily-count');
@@ -81,7 +83,8 @@ test('daily card counts only completed reading quiz and review, persists and res
   for (let i=0;i<20 && await isInLearningSession(page);i++) await answerCurrentQuestion(page);
   await page.getByRole('button', { name: /홈으로 돌아가기/ }).click();
   await expect(progress).toHaveText('3/ 3');
-  await page.evaluate(() => { const v=JSON.parse(localStorage.getItem('ws_daily_learning')!);v.date='2000-01-01';localStorage.setItem('ws_daily_learning',JSON.stringify(v)); });
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), accountKey('ws_account_dirty'))).toBeNull();
+  account.snapshot.daily.date = '2000-01-01';
   await page.reload();
   await dismissOnboarding(page);
   await expect(progress).toHaveText('0/ 3');
@@ -91,11 +94,16 @@ test('onboarding advances every two seconds, loops, and manual choice restarts t
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const now = new Date('2026-12-01T00:00:00Z');
   await page.clock.install({ time: now });
-  await page.clock.pauseAt(now);
+  // install() starts a running clock; pause in the future, never at a time already elapsed.
+  await page.clock.pauseAt(new Date(now.getTime() + 60_000));
   await blockSupabase(page);
   await page.goto('/');
   const title = page.locator('#entry-title');
   await expect(title).toContainText('하루 5분');
+  // Anchor the timer to a visible user action after asynchronous Auth initialization.
+  await page.getByRole('button', { name: '자동 넘김 일시정지' }).click();
+  await page.getByRole('button', { name: '자동 넘김 재생' }).click();
+  await expect(page.getByRole('button', { name: '자동 넘김 일시정지' })).toBeVisible();
   await page.clock.runFor(1999);
   await expect(title).toContainText('하루 5분');
   await page.clock.runFor(1);

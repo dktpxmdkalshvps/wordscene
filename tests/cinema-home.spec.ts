@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { answerCurrentQuestion, dismissOnboarding } from './helpers';
+import { answerCurrentQuestion, dismissOnboarding, seedAccount } from './helpers';
 
 async function catalog(page: Page, options: { books?: 'empty' | 'error'; movies?: 'empty' | 'error'; brokenImage?: boolean } = {}) {
   await page.route('**/*', route => {
@@ -26,7 +26,7 @@ async function catalog(page: Page, options: { books?: 'empty' | 'error'; movies?
 async function exploreMovies(page: Page) {
   await page.goto('/');
   await dismissOnboarding(page);
-  await page.getByRole('button', { name: /탐색/ }).click();
+  await page.getByRole('navigation', { name: '주 메뉴', exact: true }).getByRole('button', { name: /탐색/ }).click();
   await page.getByRole('button', { name: '🎬 영화 명대사', exact: true }).click();
 }
 
@@ -34,6 +34,7 @@ for (const [width, columns] of [[1280, 3], [360, 2]]) {
   test(`explore movies retain grid filters details and learning at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await catalog(page);
+    await seedAccount(page);
     await exploreMovies(page);
     const gallery = page.locator('.lemon-explore-movies');
     await expect(gallery.locator('.lemon-movie-choice')).toHaveCount(9);

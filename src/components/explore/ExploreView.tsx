@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import { Work, Difficulty, MediaCategory } from '../../types';
 import { getPreviewSentence } from '../../lib/contentService';
 import { MovieCover } from '../common/MovieCover';
 
 export const ExploreView: React.FC = () => {
+  const { session } = useAuth();
   const { works, movieStatus, questionsByWork, startWorkLesson, showToast } = useApp();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
@@ -167,7 +169,7 @@ export const ExploreView: React.FC = () => {
                     </span>
                   ) : (
                     <span className="text-xs font-bold text-primary">
-                      {work.completedSentences} / {work.totalSentences} 완료
+                      {session ? `${work.completedSentences} / ${work.totalSentences} 완료` : `${work.totalSentences}개 문장`}
                     </span>
                   )}
                 </div>
@@ -194,14 +196,14 @@ export const ExploreView: React.FC = () => {
                 </div>
 
                 {/* Progress Bar */}
-                <div className="space-y-1 pt-1">
+                {session && <div className="space-y-1 pt-1">
                   <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-primary via-primary-container to-secondary"
                       style={{ width: `${progressPercent}%` }}
                     ></div>
                   </div>
-                </div>
+                </div>}
 
                 {/* Actions */}
                 <div className="flex items-center gap-2 pt-2 border-t border-surface-container-high/60">
@@ -226,7 +228,7 @@ export const ExploreView: React.FC = () => {
                     <span>
                       {work.isLocked
                         ? '잠김'
-                        : work.completedSentences === 0
+                        : !session || work.completedSentences === 0
                         ? '학습 시작'
                         : '이어서 학습'}
                     </span>
@@ -263,7 +265,7 @@ export const ExploreView: React.FC = () => {
                 <div className="flex items-center gap-2 mt-2 text-xs font-semibold text-primary">
                   <span>총 {activeModalWork.totalSentences}개 핵심 문장</span>
                   <span>·</span>
-                  <span>{activeModalWork.completedSentences}개 완료</span>
+                  {session && <span>{activeModalWork.completedSentences}개 완료</span>}
                 </div>
               </div>
             </div>
