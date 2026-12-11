@@ -33,7 +33,7 @@ export const ProfileView: React.FC = () => {
         <h1 className="text-2xl sm:text-3xl font-extrabold text-on-surface tracking-tight">
           프로필 & 학습 설정
         </h1>
-        <p className="text-sm text-on-surface-variant">
+        <p className="overflow-x-auto whitespace-nowrap text-xs tracking-tight text-on-surface-variant sm:text-sm">
           학습 목표 시간, 발음 속도, 인터페이스 설정을 관리합니다.
         </p>
       </div>
