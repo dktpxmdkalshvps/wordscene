@@ -19,6 +19,8 @@
   <img src="public/wordscene-entry.png" alt="WordScene 진입 화면" width="360" />
 </p>
 
+[개발 사례 보기](docs/project-case-study.md) · [로컬에서 실행하기](#시작하기-및-설치)
+
 ## 주요 기능
 
 - 📚 **실제 원서·영화 콘텐츠 학습**: Supabase에 등록되고 관리자가 승인(`review_status = selected`)한 문장만 서비스에 노출
