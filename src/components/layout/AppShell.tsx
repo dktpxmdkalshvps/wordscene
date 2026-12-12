@@ -13,14 +13,13 @@ import { ReviewCenterView } from '../review/ReviewCenterView';
 import { HistoryView } from '../history/HistoryView';
 import { ProfileView } from '../profile/ProfileView';
 import { useAuth } from '../../context/AuthContext';
+import { isOAuthCallback } from '../../lib/authClient';
 import { LoginPrompt } from '../common/LoginPrompt';
 
 export const AppShell: React.FC = () => {
   const { session, ready } = useAuth();
   const { activeSession, lastResult, activeTab, showOnboarding, setShowOnboarding } = useApp();
-  const [returningFromLogin, setReturningFromLogin] = useState(() =>
-    new URLSearchParams(window.location.search).has('code'),
-  );
+  const [returningFromLogin, setReturningFromLogin] = useState(isOAuthCallback);
 
   useEffect(() => {
     if (!returningFromLogin || !ready) return;
