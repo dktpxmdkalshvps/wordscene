@@ -47,7 +47,7 @@ test('Google OAuth uses PKCE and opens the learning home after callback', async 
   await page.goto('/?code=test-google-code');
   await expect(page.getByRole('region', { name: '오늘의 학습', exact: true })).toBeVisible();
   await expect(page.locator('#entry-title')).toHaveCount(0);
-  await openProfile(page);
+  await page.getByRole('navigation', { name: '주 메뉴', exact: true }).getByRole('button', { name: /프로필/ }).click();
   await expect(page.getByRole('region', { name: '로그인 계정' })).toContainText('learner@example.test');
 });
 
