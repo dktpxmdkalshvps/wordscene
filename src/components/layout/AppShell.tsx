@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Header } from '../common/Header';
 import { Sidebar } from '../common/Sidebar';
@@ -16,10 +16,23 @@ import { useAuth } from '../../context/AuthContext';
 import { LoginPrompt } from '../common/LoginPrompt';
 
 export const AppShell: React.FC = () => {
-  const { session } = useAuth();
-  const { activeSession, lastResult, activeTab, showOnboarding } = useApp();
+  const { session, ready } = useAuth();
+  const { activeSession, lastResult, activeTab, showOnboarding, setShowOnboarding } = useApp();
+  const [returningFromLogin, setReturningFromLogin] = useState(() =>
+    new URLSearchParams(window.location.search).has('code'),
+  );
 
-  if (showOnboarding) {
+  useEffect(() => {
+    if (!returningFromLogin || !ready) return;
+    if (session) setShowOnboarding(false);
+    setReturningFromLogin(false);
+  }, [ready, returningFromLogin, session, setShowOnboarding]);
+
+  if (returningFromLogin && !ready) {
+    return <p className="p-6 text-center" role="status">로그인을 확인하고 있어요.</p>;
+  }
+
+  if (showOnboarding && !(returningFromLogin && session)) {
     return <OnboardingModal />;
   }
 
