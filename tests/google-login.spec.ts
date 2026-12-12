@@ -27,7 +27,7 @@ const openProfile = async (page: Page) => {
   await page.getByRole('navigation', { name: '주 메뉴', exact: true }).getByRole('button', { name: /프로필/ }).click();
 };
 
-test('guest starts Google OAuth with PKCE and same-origin callback', async ({ page }) => {
+test('Google OAuth uses PKCE and opens the learning home after callback', async ({ page }) => {
   await blockSupabase(page);
   await page.route('**/auth/v1/authorize?**', route => route.fulfill({ contentType: 'text/html', body: '<p>Mock Google authorization</p>' }));
   await page.goto('/');
@@ -39,6 +39,16 @@ test('guest starts Google OAuth with PKCE and same-origin callback', async ({ pa
   expect(target.searchParams.get('redirect_to')).toBe('http://localhost:3000/');
   expect(target.searchParams.get('code_challenge_method')).toBe('s256');
   expect(target.searchParams.get('code_challenge')).toBeTruthy();
+
+  await page.route('**/auth/v1/token?grant_type=pkce', route => route.fulfill({
+    json: { access_token: token, refresh_token: 'test-refresh-token', expires_in: 3600, token_type: 'bearer', user: mockUser },
+  }));
+  await page.route('**/rest/v1/user_progress**', route => route.fulfill({ json: { snapshot: remote } }));
+  await page.goto('/?code=test-google-code');
+  await expect(page.getByRole('region', { name: '오늘의 학습', exact: true })).toBeVisible();
+  await expect(page.locator('#entry-title')).toHaveCount(0);
+  await page.getByRole('navigation', { name: '주 메뉴', exact: true }).getByRole('button', { name: /프로필/ }).click();
+  await expect(page.getByRole('region', { name: '로그인 계정' })).toContainText('learner@example.test');
 });
 
 test('restores the account without importing unrelated guest records, then isolates logout', async ({ page }) => {
