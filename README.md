@@ -11,13 +11,29 @@
 
 # WordScene
 
-**고전 문학·영화 명대사의 실제 원문과 한국어 번역으로 영어를 학습하는 웹 앱입니다.**
+**원서와 영화 대사로 하루 5분, 한 문장씩 영어를 학습하는 웹 앱입니다.**
 
-빈칸 채우기, 단어 배열, 번역 선택 3종 문제를 통해 셜록 홈즈, 프랑켄슈타인, 오만과 편견 같은 실제 공개 저작물 문장을 학습합니다. Supabase에 저장된 검수 완료 문장을 실시간으로 불러오며, AI(Gemini)가 문장 기반 대화 튜터와 자동 문제 생성을 보조합니다.
+작품을 고르고 원문과 번역을 읽은 뒤, 빈칸 채우기·단어 배열·번역 선택으로 표현을 연습합니다. 공부하다 막히면 AI 튜터에게 문장이나 문법을 질문할 수 있어요. 작품 탐색과 학습은 로그인 없이 시작할 수 있고, Google 로그인 후에는 학습 기록을 저장하고 복습을 이어갈 수 있습니다.
 
-<p align="center">
-  <img src="public/wordscene-entry.png" alt="WordScene 진입 화면" width="360" />
-</p>
+[WordScene 열기](https://wordscene.vercel.app/) · [로컬 실행 방법](#시작하기-및-설치) · [테스트 및 CI](#테스트-및-ci)
+
+## 모바일 화면
+
+| 온보딩 | 오늘의 학습 | 영화 탐색 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/onboarding.webp" alt="루미가 안내하는 WordScene 온보딩" width="245"> | <img src="docs/screenshots/home.webp" alt="문장 읽기, 퀴즈, 표현 연습이 있는 학습 홈" width="245"> | <img src="docs/screenshots/explore.webp" alt="영화 이미지와 제목이 있는 작품 탐색" width="245"> |
+
+| AI 문장 튜터 | 프로필 및 학습 설정 |
+| :---: | :---: |
+| <img src="docs/screenshots/tutor.webp" alt="원문과 번역 아래 문법 질문에 답하는 AI 튜터" width="245"> | <img src="docs/screenshots/profile.webp" alt="문장 정원 루미 프로필과 학습 계정 설정" width="245"> |
+
+### 콘텐츠 운영 화면
+
+관리자는 후보 문장을 검수하고, 승인된 문장을 바탕으로 AI 문제를 생성할 수 있습니다. 생성된 문제도 검수 후 학습에 노출됩니다.
+
+| 콘텐츠 검수 | AI 문제 생성 |
+| :---: | :---: |
+| <img src="docs/screenshots/admin-review.webp" alt="도서와 영화 대사의 검수 대기 및 AI 문제 생성 화면" width="245"> | <img src="docs/screenshots/admin-generation.webp" alt="영화 대사별 어순 배열, 번역 매칭, 빈칸 채우기 생성 화면" width="245"> |
 
 ## 주요 기능
 
