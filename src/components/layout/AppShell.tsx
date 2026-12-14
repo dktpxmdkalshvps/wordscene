@@ -45,45 +45,38 @@ export const AppShell: React.FC = () => {
     );
   }
 
-  // If user just completed a session, show results view
-  if (lastResult) {
-    return (
-      <div className="min-h-screen bg-surface font-sans text-on-surface">
-        <Header />
-        <Sidebar />
-        <main className="pt-20 pb-28 lg:pl-60 min-h-screen">
-          <LessonResultView />
-        </main>
-        <BottomNav />
-        <Toast />
-      </div>
-    );
-  }
+  const page = () => {
+    if (lastResult) return <LessonResultView />;
+    switch (activeTab) {
+      case 'home':
+      case 'learn': return <HomeView />;
+      case 'explore': return <ExploreView />;
+      case 'profile': return <ProfileView />;
+      case 'review':
+      case 'history': {
+        const review = activeTab === 'review';
+        if (session) return review ? <ReviewCenterView /> : <HistoryView />;
+        return (
+          <div className="max-w-xl mx-auto px-4 py-6">
+            <LoginPrompt title={review ? '오답 복습은 로그인 후 이용해요' : '나의 학습 기록은 로그인 후 확인해요'} />
+          </div>
+        );
+      }
+      default: return null;
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-surface font-sans text-on-surface flex flex-col relative antialiased selection:bg-primary-container selection:text-on-primary-container">
-      {/* Top Header */}
+    <div className={lastResult
+      ? "min-h-screen bg-surface font-sans text-on-surface"
+      : "min-h-screen bg-surface font-sans text-on-surface flex flex-col relative antialiased selection:bg-primary-container selection:text-on-primary-container"}>
       <Header />
-
-      {/* Desktop Sidebar (fixed 240px) */}
       <Sidebar />
-
-      {/* Main Responsive Content Body */}
-      <main className="flex-1 pt-18 pb-28 lg:pb-12 lg:pl-60 min-h-screen">
-        {activeTab === 'home' && <HomeView />}
-        {activeTab === 'explore' && <ExploreView />}
-        {activeTab === 'learn' && <HomeView />}
-        {activeTab === 'review' && (session ? <ReviewCenterView /> : <div className="max-w-xl mx-auto px-4 py-6"><LoginPrompt title="오답 복습은 로그인 후 이용해요" /></div>)}
-        {activeTab === 'history' && (session ? <HistoryView /> : <div className="max-w-xl mx-auto px-4 py-6"><LoginPrompt title="나의 학습 기록은 로그인 후 확인해요" /></div>)}
-        {activeTab === 'profile' && <ProfileView />}
+      <main className={lastResult ? "pt-20 pb-28 lg:pl-60 min-h-screen" : "flex-1 pt-18 pb-28 lg:pb-12 lg:pl-60 min-h-screen"}>
+        {page()}
       </main>
-
-      {/* Mobile Bottom Navigation (5 tabs) */}
       <BottomNav />
-
-      {/* Floating Ambient Toast */}
       <Toast />
-
     </div>
   );
 };

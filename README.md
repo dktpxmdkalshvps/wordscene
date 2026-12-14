@@ -69,7 +69,7 @@ WordScene_test_package_v2/
 │   │   ├── aiTutor.ts          # sentence-tutor Edge Function 호출
 │   │   ├── contentService.ts   # 콘텐츠 로딩 + 결정론적 문제 생성 핵심 로직
 │   │   ├── deviceId.ts         # 익명 기기 ID 발급/저장
-│   │   └── progressService.ts  # 진도·XP Supabase 동기화
+│   │   └── accountProgress.ts  # 진도·XP Supabase 동기화
 │   ├── utils/speech.ts         # TTS (서버 우선, 브라우저 폴백)
 │   ├── App.tsx / main.tsx / types.ts / index.css
 ├── supabase/

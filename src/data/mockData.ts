@@ -1,4 +1,4 @@
-import { Work, SentenceItem, Question, ReviewItem, SavedSentence, WeeklyStat } from '../types';
+import { Work, Question, ReviewItem, SavedSentence, WeeklyStat } from '../types';
 
 export const INITIAL_WORKS: Work[] = [
   {
@@ -82,23 +82,6 @@ export const INITIAL_WORKS: Work[] = [
     stageNumber: 5,
   }
 ];
-
-export const HERO_SENTENCE: SentenceItem = {
-  id: 'hp-sent-4',
-  workId: 'happy-prince',
-  workTitle: 'The Happy Prince',
-  author: '오스카 와일드',
-  chapter: '챕터 3 : 제비의 전언',
-  english: 'The unexpected compliment made her face glow with delight.',
-  korean: '뜻밖의 칭찬에 그녀의 얼굴은 기쁨으로 환하게 빛났다.',
-  highlightWord: 'glow',
-  difficulty: '초급',
-  vocabularies: [
-    { word: 'glow', meaning: '빛나다, 온기를 띠다', pronunciation: '[ɡloʊ]', example: 'Her face glowed with pride.' },
-    { word: 'delight', meaning: '큰 기쁨, 즐거움', pronunciation: '[dɪˈlaɪt]', example: 'She sang with great delight.' },
-    { word: 'unexpected', meaning: '뜻밖의, 예기치 않은', pronunciation: '[ˌʌnɪkˈspektɪd]' }
-  ]
-};
 
 export const HAPPY_PRINCE_QUESTIONS: Question[] = [
   {

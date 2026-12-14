@@ -3,27 +3,21 @@ import { LearningCompletion, loadLearningCompletion } from '../utils/nextLearnin
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
 import {
   UserProfile,
-  UserTodayStatus,
   Work,
   ReviewItem,
   SavedSentence,
   WeeklyStat,
   LearningSession,
   SessionResult,
-  SentenceItem,
   Question
 } from '../types';
 import {
   INITIAL_WORKS,
   HAPPY_PRINCE_QUESTIONS,
   RANDOM_SPEED_QUESTIONS,
-  INITIAL_REVIEWS,
-  INITIAL_SAVED,
   INITIAL_WEEKLY_STATS,
-  HERO_SENTENCE
 } from '../data/mockData';
 import { loadContentCatalog, localCatalog } from '../lib/contentService';
-import type { RemoteProgress } from '../lib/progressService';
 import { calculateSM2, isItemDueForReview } from '../utils/srs';
 import { useAuth, GUEST_IMPORT_KEY, GUEST_SNAPSHOT_KEY } from './AuthContext';
 import { createMemoryStorage, learningStorage } from '../lib/learningStorage';
@@ -36,8 +30,6 @@ interface AppContextType {
   dailyLearning: DailyLearning;
   completeDailyStep: (step: DailyStep) => void;
   user: UserProfile;
-  todayStatus: UserTodayStatus;
-  setTodayStatus: (status: UserTodayStatus) => void;
   works: Work[];
   questionsByWork: Record<string, Question[]>;
   activeSession: LearningSession | null;
@@ -48,8 +40,6 @@ interface AppContextType {
   movieStatus: 'loading' | 'available' | 'empty' | 'error';
   activeTab: string;
   setActiveTab: (tab: string) => void;
-  selectedWorkDetail: Work | null;
-  setSelectedWorkDetail: (work: Work | null) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
   showOnboarding: boolean;
@@ -140,41 +130,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { ...FRESH_PROFILE, name: session?.user.user_metadata?.full_name || FRESH_PROFILE.name };
   });
 
-  const [todayStatus, setTodayStatus] = useState<UserTodayStatus>('not_started');
   const [works, setWorks] = useState<Work[]>(() => freshWorks(INITIAL_WORKS).map(w => ({ ...w, completedSentences: initialProgress[w.id] ?? 0 })));
   const [questionsByWork, setQuestionsByWork] = useState<Record<string, Question[]>>(() => localCatalog().questionsByWork);
   const [activeSession, setActiveSession] = useState<LearningSession | null>(null);
   const [lastResult, setLastResult] = useState<SessionResult | null>(null);
-  const [reviewItems, setReviewItems] = useState<ReviewItem[]>(() => {
-    const saved = storage.getItem('ws_reviews');
-    if (saved) {
-      try { return JSON.parse(saved); } catch {}
-    }
-    return [];
-  });
-  const [savedSentences, setSavedSentences] = useState<SavedSentence[]>(() => {
-    const saved = storage.getItem('ws_saved');
-    if (saved) {
-      try { return JSON.parse(saved); } catch {}
-    }
-    return [];
-  });
+  const [reviewItems, setReviewItems] = useState<ReviewItem[]>(() => readStored(storage, 'ws_reviews', []));
+  const [savedSentences, setSavedSentences] = useState<SavedSentence[]>(() => readStored(storage, 'ws_saved', []));
   const [weeklyStats, setWeeklyStats] = useState<WeeklyStat[]>(freshWeeklyStats);
   const [movieStatus, setMovieStatus] = useState<'loading' | 'available' | 'empty' | 'error'>('loading');
   const [activeTab, setActiveTabState] = useState<string>('home');
   // Explicit navigation must leave the result overlay even when the tab is unchanged.
   const setActiveTab = (tab: string) => {
     setLastResult(null);
-    setSelectedWorkDetail(null);
     setActiveTabState(tab);
   };
-  const [selectedWorkDetail, setSelectedWorkDetail] = useState<Work | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // Every visit starts at the landing page, including returning learners.
   const [showOnboarding, setShowOnboarding] = useState<boolean>(true);
 
   const [hasHydratedRemote, setHasHydratedRemote] = useState(false);
-  const remoteProgressRef = useRef<RemoteProgress | null>({ totalXp: user.totalXp, streakDays: user.streakDays, workProgress: initialProgress });
+  const workProgressRef = useRef(initialProgress);
 
   // Sync to local storage
   useEffect(() => {
@@ -193,10 +168,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let active = true;
     loadContentCatalog().then(catalog => {
       if (!active) return;
-      const remote = remoteProgressRef.current;
+      const progress = workProgressRef.current;
       const merged = catalog.works.map(w => ({
         ...w,
-        completedSentences: remote?.workProgress[w.id] ?? 0,
+        completedSentences: progress[w.id] ?? 0,
       }));
       setWorks(merged);
       setQuestionsByWork(catalog.questionsByWork);
@@ -212,7 +187,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   snapshotRef.current = snapshot;
   useEffect(() => {
     storage.setItem('ws_work_progress', JSON.stringify(workProgress));
-    remoteProgressRef.current = { totalXp: user.totalXp, streakDays: user.streakDays, workProgress };
+    workProgressRef.current = workProgress;
   }, [workProgress, user.totalXp, user.streakDays, storage]);
 
   // Remounting AppProvider on identity changes isolates all local state and cancels stale reads.
@@ -262,7 +237,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             localStorage.removeItem('ws_device_id');
           }
           if (!active) return;
-          remoteProgressRef.current = { totalXp: merged.user.totalXp, streakDays: merged.user.streakDays, workProgress: merged.workProgress };
+          workProgressRef.current = merged.workProgress;
           setUser(merged.user); setReviewItems(merged.reviews); setSavedSentences(merged.saved);
           setDailyLearning(merged.daily.date === localDay() ? merged.daily : emptyDaily());
           setLearningCompletion(merged.completion);
@@ -316,63 +291,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 2800);
   };
 
-  const startDailyLesson = () => {
-    const firstWork = works.find(work => !work.isLocked) ?? works[0];
-    const sessionQuestions = questionsByWork[firstWork?.id] ?? HAPPY_PRINCE_QUESTIONS;
+  const beginSession = (kind: 'session' | 'review' | 'speed', workId: string, workTitle: string, questions: Question[]) => {
     setActiveSession({
-      sessionId: `session-${Date.now()}`,
-      workId: firstWork?.id ?? 'happy-prince',
-      workTitle: firstWork?.title ?? 'The Happy Prince',
-      questions: sessionQuestions,
+      sessionId: `${kind}-${Date.now()}`,
+      workId, workTitle, questions,
       currentIndex: 0,
       answers: [],
       startedAt: new Date().toISOString(),
-      total: sessionQuestions.length,
+      total: questions.length,
     });
     setLastResult(null);
   };
+
+  const openLesson = (work?: Work) => beginSession(
+    'session', work?.id ?? 'happy-prince', work?.title ?? 'The Happy Prince',
+    work ? questionsByWork[work.id] ?? HAPPY_PRINCE_QUESTIONS : HAPPY_PRINCE_QUESTIONS,
+  );
+
+  const startDailyLesson = () => openLesson(works.find(work => !work.isLocked) ?? works[0]);
 
   const startWorkLesson = (work: Work) => {
-    if (work.isLocked) {
-      showToast(`${work.lockRequirement || '아직 잠겨있는 스테이지입니다.'}`);
-      return;
-    }
-    setSelectedWorkDetail(null);
-    const sessionQuestions = questionsByWork[work.id] ?? HAPPY_PRINCE_QUESTIONS;
-    setActiveSession({
-      sessionId: `session-${Date.now()}`,
-      workId: work.id,
-      workTitle: work.title,
-      questions: sessionQuestions,
-      currentIndex: 0,
-      answers: [],
-      startedAt: new Date().toISOString(),
-      total: sessionQuestions.length,
-    });
-    setLastResult(null);
+    if (work.isLocked) return showToast(work.lockRequirement || '아직 잠겨있는 스테이지입니다.');
+    openLesson(work);
   };
 
-  const startRandomSpeedLesson = () => {
-    setActiveSession({
-      sessionId: `speed-${Date.now()}`,
-      workId: 'random-mix',
-      workTitle: '랜덤 문장 퀵 세션',
-      questions: RANDOM_SPEED_QUESTIONS,
-      currentIndex: 0,
-      answers: [],
-      startedAt: new Date().toISOString(),
-      total: RANDOM_SPEED_QUESTIONS.length,
-    });
-    setLastResult(null);
-  };
+  const startRandomSpeedLesson = () => beginSession('speed', 'random-mix', '랜덤 문장 퀵 세션', RANDOM_SPEED_QUESTIONS);
 
   const startReviewSession = () => {
     if (!accountId) { setActiveTab('review'); return; }
     const unmastered = reviewItems.filter(r => !r.mastered);
     if (unmastered.length === 0) {
       showToast('복습할 오답 항목이 없습니다! 랜덤 문장을 추천해요.');
-      startRandomSpeedLesson();
-      setActiveSession(prev => prev ? { ...prev, workId: 'review-practice', workTitle: '표현 복습 연습' } : prev);
+      beginSession('speed', 'review-practice', '표현 복습 연습', RANDOM_SPEED_QUESTIONS);
       return;
     }
 
@@ -415,17 +365,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     });
 
-    setActiveSession({
-      sessionId: `review-${Date.now()}`,
-      workId: 'review-queue',
-      workTitle: dueItems.length > 0 ? '에빙하우스 주기 복습' : '오답 반복 훈련',
-      questions: reviewQuestions,
-      currentIndex: 0,
-      answers: [],
-      startedAt: new Date().toISOString(),
-      total: reviewQuestions.length,
-    });
-    setLastResult(null);
+    beginSession('review', 'review-queue', dueItems.length > 0 ? '에빙하우스 주기 복습' : '오답 반복 훈련', reviewQuestions);
   };
 
   const submitSessionAnswer = (questionId: string, answer: string | string[], isCorrect: boolean) => {
@@ -535,7 +475,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     completeDailyStep(activeSession.workId === 'review-queue' || activeSession.workId === 'review-practice' ? 'review' : 'quiz');
     setLearningCompletion({ workId: activeSession.workId, workTitle: activeSession.workTitle, completedAt: result.completedAt });
     // Update state to completed
-    setTodayStatus('completed');
     setActiveSession(null);
     setLastResult(result);
   };
@@ -621,8 +560,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         dailyLearning,
         completeDailyStep,
         user,
-        todayStatus,
-        setTodayStatus,
         works,
         questionsByWork,
         activeSession,
@@ -633,8 +570,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         movieStatus,
         activeTab,
         setActiveTab,
-        selectedWorkDetail,
-        setSelectedWorkDetail,
         toastMessage,
         showToast,
         showOnboarding,
