@@ -27,7 +27,7 @@ import type { RemoteProgress } from '../lib/progressService';
 import { calculateSM2, isItemDueForReview } from '../utils/srs';
 import { useAuth, GUEST_IMPORT_KEY, GUEST_SNAPSHOT_KEY } from './AuthContext';
 import { createMemoryStorage, learningStorage } from '../lib/learningStorage';
-import { AccountProgress, loadAccountProgress, saveAccountProgress, deleteAccountProgress } from '../lib/accountProgress';
+import { ProgressConflict, AccountProgress, loadAccountProgress, saveAccountProgress, deleteAccountProgress } from '../lib/accountProgress';
 import { mergeGuestProgress } from '../utils/mergeLearning';
 
 interface AppContextType {
@@ -111,6 +111,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [retrySync, setRetrySync] = useState(0);
   const [retrySave, setRetrySave] = useState(0);
   const [accountLoading, setAccountLoading] = useState(Boolean(accountId));
+  const reconcile = useRef<'merge' | 'server' | null>(null);
+  const version = useRef<string | null>(null);
+  const conflictMessage = '다른 기기에서 기록이 변경됐어요. 자동 저장을 멈췄습니다.';
   const resetting = useRef(false);
 
   const [learningCompletion, setLearningCompletion] = useState<LearningCompletion | null>(() => loadLearningCompletion(storage));
@@ -218,9 +221,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const hydrate = async () => {
       if (accountId) {
         try {
-          const remote = await loadAccountProgress(accountId);
+          const row = await loadAccountProgress(accountId);
           if (!active) return;
-          let merged = storage.getItem('ws_account_dirty') === 'yes' ? snapshotRef.current : remote ?? snapshotRef.current;
+          const remote = row?.snapshot;
+          version.current = row?.updated_at ?? null;
+          const dirty = storage.getItem('ws_account_dirty') === 'yes';
+          const base = storage.getItem('ws_progress_base');
+          const choice = reconcile.current;
+          reconcile.current = null;
+          if (dirty && !choice && base !== (version.current ?? 'new')) throw new ProgressConflict();
+          if (choice === 'server' && !remote) {
+            storage.clear();
+            storage.removeItem('ws_account_dirty');
+            window.location.reload();
+            return;
+          }
+          let merged = choice === 'merge' && remote ? mergeGuestProgress(remote, snapshotRef.current)
+            : dirty && choice !== 'server' ? snapshotRef.current : remote ?? snapshotRef.current;
           if (!merged.user || !Array.isArray(merged.reviews) || !Array.isArray(merged.saved) || !merged.daily || !merged.workProgress) throw new Error('Invalid snapshot');
           const importTarget = sessionStorage.getItem(GUEST_IMPORT_KEY);
           if (importTarget === 'yes') sessionStorage.setItem(GUEST_IMPORT_KEY, accountId);
@@ -237,7 +254,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ? mergeGuestProgress(guest, pending) : guest;
             merged = mergeGuestProgress(merged, incoming);
             // Only consume the import after a successful account write. Retrying uses maxima/unions.
-            await saveAccountProgress(accountId, merged);
+            await saveAccountProgress(accountId, merged, version);
             if (!active) return;
             sessionStorage.removeItem(GUEST_IMPORT_KEY);
             sessionStorage.removeItem(GUEST_SNAPSHOT_KEY);
@@ -252,8 +269,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setStoredWorkProgress(merged.workProgress);
           setWorks(prev => prev.map(w => ({ ...w, completedSentences: Math.min(w.totalSentences, merged.workProgress[w.id] ?? 0) })));
           setHasHydratedRemote(true); setSyncError(null);
-        } catch {
-          if (active) setSyncError('계정 기록을 불러오지 못했어요. 이 기기의 기록은 유지됩니다.');
+        } catch (error) {
+          if (active) setSyncError(error instanceof ProgressConflict ? conflictMessage : '계정 기록을 불러오지 못했어요. 이 기기의 기록은 유지됩니다.');
         } finally { if (active) setAccountLoading(false); }
       } else {
         setHasHydratedRemote(true);
@@ -265,20 +282,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (!hasHydratedRemote || !accountId) return;
+    storage.setItem('ws_progress_base', version.current ?? 'new');
     storage.setItem('ws_account_dirty', 'yes');
     let active = true;
     const timer = setTimeout(() => {
       if (resetting.current) return;
       const pending = snapshotRef.current;
-      saveAccountProgress(accountId, pending).then(() => {
+      saveAccountProgress(accountId, pending, version).then(() => {
         if (active) {
           if (snapshotRef.current === pending) storage.removeItem('ws_account_dirty');
           setSyncError(null);
         }
-      }).catch(() => { if (active) setSyncError('계정에 저장하지 못했어요. 이 기기에 기록을 보관하고 있어요.'); });
+      }).catch(error => { if (active) setSyncError(error instanceof ProgressConflict ? conflictMessage : '계정에 저장하지 못했어요. 이 기기에 기록을 보관하고 있어요.'); });
     }, 800);
     return () => { active = false; clearTimeout(timer); };
   }, [snapshot, hasHydratedRemote, accountId, retrySave]);
+
+  const resolveConflict = (choice: 'merge' | 'server') => {
+    const message = choice === 'merge'
+      ? 'XP와 진도는 큰 값을 사용하고 저장 문장과 오답을 합칠까요? 삭제한 항목이 돌아올 수 있고 설정은 서버 값을 사용합니다.'
+      : '이 기기의 미저장 변경을 버리고 최신 서버 기록을 불러올까요?';
+    if (!window.confirm(message)) return;
+    reconcile.current = choice;
+    setHasHydratedRemote(false);
+    setAccountLoading(true);
+    setRetrySync(n => n + 1);
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -567,7 +596,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     resetting.current = true;
     try {
-      await deleteAccountProgress(accountId);
+      await deleteAccountProgress(accountId, version);
     } catch {
       resetting.current = false;
       showToast('계정 기록을 삭제하지 못했어요. 다시 시도해 주세요.');
@@ -627,10 +656,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }}
     >
       {accountLoading ? <p role="status" className="p-8 text-center">계정 학습 기록을 불러오는 중…</p> : <>
-        {syncError && <div role="alert" className="sticky top-16 z-50 p-4 bg-error-container text-on-error-container text-sm">{syncError} <button onClick={() => {
+        {syncError && <div role="alert" className="sticky top-16 z-50 p-4 bg-error-container text-on-error-container text-sm">{syncError} {syncError === conflictMessage ? <>
+          <button className="underline font-bold" onClick={() => resolveConflict('merge')}>기록 합치기</button>
+          <button className="ml-4 underline" onClick={() => resolveConflict('server')}>서버 기록 불러오기</button>
+        </> : <button onClick={() => {
           if (hasHydratedRemote) setRetrySave(n => n + 1);
           else { setAccountLoading(true); setRetrySync(n => n + 1); }
-        }} className="underline font-bold">다시 연결</button>
+        }} className="underline font-bold">다시 연결</button>}
           {!hasHydratedRemote && <button onClick={() => void signOut()} className="ml-4 underline">로그아웃</button>}
         </div>}
         {(!accountId || hasHydratedRemote) && children}
