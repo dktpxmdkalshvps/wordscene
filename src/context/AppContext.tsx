@@ -3,14 +3,12 @@ import { LearningCompletion, loadLearningCompletion } from '../utils/nextLearnin
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
 import {
   UserProfile,
-  UserTodayStatus,
   Work,
   ReviewItem,
   SavedSentence,
   WeeklyStat,
   LearningSession,
   SessionResult,
-  SentenceItem,
   Question
 } from '../types';
 import {
@@ -18,7 +16,6 @@ import {
   HAPPY_PRINCE_QUESTIONS,
   RANDOM_SPEED_QUESTIONS,
   INITIAL_WEEKLY_STATS,
-  HERO_SENTENCE
 } from '../data/mockData';
 import { loadContentCatalog, localCatalog } from '../lib/contentService';
 import { calculateSM2, isItemDueForReview } from '../utils/srs';
@@ -33,8 +30,6 @@ interface AppContextType {
   dailyLearning: DailyLearning;
   completeDailyStep: (step: DailyStep) => void;
   user: UserProfile;
-  todayStatus: UserTodayStatus;
-  setTodayStatus: (status: UserTodayStatus) => void;
   works: Work[];
   questionsByWork: Record<string, Question[]>;
   activeSession: LearningSession | null;
@@ -45,8 +40,6 @@ interface AppContextType {
   movieStatus: 'loading' | 'available' | 'empty' | 'error';
   activeTab: string;
   setActiveTab: (tab: string) => void;
-  selectedWorkDetail: Work | null;
-  setSelectedWorkDetail: (work: Work | null) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
   showOnboarding: boolean;
@@ -137,7 +130,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { ...FRESH_PROFILE, name: session?.user.user_metadata?.full_name || FRESH_PROFILE.name };
   });
 
-  const [todayStatus, setTodayStatus] = useState<UserTodayStatus>('not_started');
   const [works, setWorks] = useState<Work[]>(() => freshWorks(INITIAL_WORKS).map(w => ({ ...w, completedSentences: initialProgress[w.id] ?? 0 })));
   const [questionsByWork, setQuestionsByWork] = useState<Record<string, Question[]>>(() => localCatalog().questionsByWork);
   const [activeSession, setActiveSession] = useState<LearningSession | null>(null);
@@ -150,10 +142,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Explicit navigation must leave the result overlay even when the tab is unchanged.
   const setActiveTab = (tab: string) => {
     setLastResult(null);
-    setSelectedWorkDetail(null);
     setActiveTabState(tab);
   };
-  const [selectedWorkDetail, setSelectedWorkDetail] = useState<Work | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // Every visit starts at the landing page, including returning learners.
   const [showOnboarding, setShowOnboarding] = useState<boolean>(true);
@@ -322,7 +312,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const startWorkLesson = (work: Work) => {
     if (work.isLocked) return showToast(work.lockRequirement || '아직 잠겨있는 스테이지입니다.');
-    setSelectedWorkDetail(null);
     openLesson(work);
   };
 
@@ -486,7 +475,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     completeDailyStep(activeSession.workId === 'review-queue' || activeSession.workId === 'review-practice' ? 'review' : 'quiz');
     setLearningCompletion({ workId: activeSession.workId, workTitle: activeSession.workTitle, completedAt: result.completedAt });
     // Update state to completed
-    setTodayStatus('completed');
     setActiveSession(null);
     setLastResult(result);
   };
@@ -572,8 +560,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         dailyLearning,
         completeDailyStep,
         user,
-        todayStatus,
-        setTodayStatus,
         works,
         questionsByWork,
         activeSession,
@@ -584,8 +570,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         movieStatus,
         activeTab,
         setActiveTab,
-        selectedWorkDetail,
-        setSelectedWorkDetail,
         toastMessage,
         showToast,
         showOnboarding,

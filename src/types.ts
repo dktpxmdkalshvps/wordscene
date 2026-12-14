@@ -15,20 +15,6 @@ export interface Vocabulary {
   example?: string;
 }
 
-export interface SentenceItem {
-  id: string;
-  workId: string;
-  workTitle: string;
-  author: string;
-  chapter: string;
-  english: string;
-  korean: string;
-  highlightWord: string;
-  vocabularies: Vocabulary[];
-  difficulty: Difficulty;
-  audioText?: string;
-}
-
 export interface Question {
   id: string;
   sentenceId: string;
@@ -137,7 +123,6 @@ export interface UserProfile {
   speechRate: number;
 }
 
-export type UserTodayStatus = 'not_started' | 'in_progress' | 'completed';
 
 export interface ChatMessage {
   id: string;
