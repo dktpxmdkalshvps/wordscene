@@ -77,7 +77,7 @@ export const OnboardingModal: React.FC = () => {
         })}
       </div>
       <div className="reference-onboarding-actions"><button className="reference-autoplay" aria-label={paused ? '자동 넘김 재생' : '자동 넘김 일시정지'} onClick={() => { setPaused(value => !value); setCycle(value => value+1); }}>{paused ? '▶ 자동 넘김' : 'Ⅱ 자동 넘김'}</button><nav className="reference-dots" aria-label="온보딩 화면 선택">{slides.map((_,i) => <button key={i} aria-label={`소개 ${i+1} 보기`} aria-current={page === i ? 'step' : undefined} onClick={() => go(i, i < page ? 'prev' : 'next')}/>)}</nav>
-        <button className="lemon-button" onClick={() => page < 2 ? go(page+1) : enter()}>{slides[page].cta}</button>
+        <button className="lemon-button" onClick={() => enter()}>{slides[page].cta}</button>
         <button className="lemon-link" aria-label="작품 둘러보기" onClick={() => enter('explore')}>먼저 둘러보기</button>
       </div>
     </main>

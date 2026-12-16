@@ -17,11 +17,12 @@ export const seedAccount = async (page: Page, initial: Partial<AccountProgress> 
     localStorage.setItem('sb-wordscene-e2e-auth-token', JSON.stringify({ access_token: token, refresh_token: 'test-refresh', token_type: 'bearer', expires_at: 4102444800, expires_in: 3600, user }));
   }, { user, token });
   await page.route('**/auth/v1/user', route => route.fulfill({ json: user }));
+  let revision = Date.UTC(2026, 0, 1);
   await page.route('**/rest/v1/user_progress**', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: { snapshot: state.snapshot } });
-    if (route.request().method() === 'DELETE') return route.fulfill({ status: 204 });
+    if (route.request().method() === 'GET') return route.fulfill({ json: { snapshot: state.snapshot, updated_at: new Date(revision).toISOString() } });
+    if (route.request().method() === 'DELETE') return route.fulfill({ json: [{ user_id: TEST_ACCOUNT_ID }] });
     state.snapshot = route.request().postDataJSON().snapshot;
-    return route.fulfill({ status: 201, body: '' });
+    return route.fulfill({ json: [{ updated_at: new Date(++revision).toISOString() }] });
   });
   return state;
 };

@@ -95,135 +95,77 @@ const shuffle = <T,>(items: T[], seed: string): T[] => {
 
 const cleanWords = (text: string) => text.match(/[A-Za-z]+(?:'[A-Za-z]+)?[.,!?;:]?/g) ?? [];
 
-const createQuestions = (work: DbWork, cards: DbContent[]): Question[] => {
-  if (cards.length === 0) return [];
-  const selected = [...cards].sort((a, b) => Number(b.selection_score) - Number(a.selection_score)).slice(0, 3);
-  const translations = cards.map(card => card.translation_ko).filter(Boolean);
+const createQuestions = (work: DbWork, cards: DbContent[]): Question[] =>
+  buildQuestions(work.title, work.author,
+    [...cards].sort((a, b) => Number(b.selection_score) - Number(a.selection_score)),
+    cards.map(card => card.translation_ko).filter(Boolean));
 
-  return selected.map((card, index) => {
+const createMovieQuestions = (title: string, quotes: DbMovieQuote[]): Question[] =>
+  buildQuestions(title, '영화 대사', quotes, quotes.map(quote => quote.original_ko).filter(Boolean));
+
+// Preserve the original source order for distractors, even when books rank cards by score.
+function buildQuestions(workTitle: string, author: string, rows: (DbContent | DbMovieQuote)[], translations: string[]): Question[] {
+  return rows.slice(0, 3).map((row, index) => {
+    const movie = 'quote_no' in row;
+    const seed = movie ? String(row.id) : row.candidate_id;
+    const sentenceId = movie ? `movie-${seed}` : seed;
+    const english = movie ? row.translation_en : row.original_text;
+    const korean = movie ? row.original_ko : row.translation_ko;
     const base = {
-      id: `${card.candidate_id}-q`,
-      sentenceId: card.candidate_id,
-      workTitle: work.title,
-      author: work.author,
-      sourceContext: card.segment_heading,
+      id: `${sentenceId}-q`, sentenceId, workTitle, author,
+      sourceContext: movie ? row.notes || `대사 ${row.quote_no}` : row.segment_heading,
       vocabularies: [],
     };
 
     if (index % 3 === 0) {
-      const candidates = cleanWords(card.original_text)
+      const candidates = cleanWords(english)
         .map(word => word.replace(/[^A-Za-z']/g, ''))
         .filter(word => word.length >= 5 && !STOPWORDS.has(word.toLowerCase()));
-      const answer = candidates.sort((a, b) => b.length - a.length)[0] ?? cleanWords(card.original_text)[0] ?? '';
-      const sentence = card.original_text.replace(new RegExp(`\\b${answer}\\b`, 'i'), '_____');
+      const answer = candidates.sort((a, b) => b.length - a.length)[0] ?? cleanWords(english)[0] ?? '';
+      const sentence = english.replace(new RegExp(`\\b${answer}\\b`, 'i'), '_____');
       const distractors = FILL_BLANK_DISTRACTOR_POOL
         .filter(word => word.toLowerCase() !== answer.toLowerCase())
         .slice(0, 3);
       return {
         ...base,
         type: 'fill_blank',
-        prompt: '원문에 들어갈 단어를 고르세요.',
-        promptKorean: card.translation_ko,
+        prompt: movie ? '대사에 들어갈 단어를 고르세요.' : '원문에 들어갈 단어를 고르세요.',
+        promptKorean: korean,
         sentence,
-        options: shuffle([answer, ...distractors], card.candidate_id),
+        options: shuffle([answer, ...distractors], seed),
         correctAnswer: answer,
-        explanation: `원문의 핵심 표현은 “${answer}”입니다. 문맥과 한국어 번역을 함께 확인해 보세요.`,
+        explanation: movie ? `이 대사의 핵심 표현은 “${answer}”입니다. 원본 한국어 대사와 함께 확인해 보세요.` : `원문의 핵심 표현은 “${answer}”입니다. 문맥과 한국어 번역을 함께 확인해 보세요.`,
       };
     }
 
     if (index % 3 === 1) {
-      const words = cleanWords(card.original_text).slice(0, 12);
+      const words = cleanWords(english).slice(0, 12);
       return {
         ...base,
         type: 'word_order',
-        prompt: '주어진 단어를 원문 순서로 배열하세요.',
-        promptKorean: card.translation_ko,
+        prompt: movie ? '주어진 단어를 영어 대사 순서로 배열하세요.' : '주어진 단어를 원문 순서로 배열하세요.',
+        promptKorean: korean,
         sentence: words.join(' '),
-        options: shuffle(words, card.candidate_id),
+        options: shuffle(words, seed),
         correctAnswer: words,
-        explanation: '원문의 어순과 문장 구조를 기준으로 배열합니다.',
+        explanation: movie ? '영어 대사의 어순을 기준으로 배열합니다.' : '원문의 어순과 문장 구조를 기준으로 배열합니다.',
       };
     }
 
-    const distractors = translations.filter(item => item !== card.translation_ko).slice(0, 3);
+    const distractors = translations.filter(item => item !== korean).slice(0, 3);
     while (distractors.length < 3) distractors.push('문맥과 일치하지 않는 번역입니다.');
     return {
       ...base,
       type: 'translation_match',
-      prompt: '원문과 가장 잘 맞는 한국어 번역을 고르세요.',
-      promptKorean: card.original_text,
-      sentence: card.original_text,
-      options: shuffle([card.translation_ko, ...distractors], card.candidate_id),
-      correctAnswer: card.translation_ko,
-      explanation: `이 문장의 검토 대상 번역은 “${card.translation_ko}”입니다.`,
+      prompt: movie ? '영어 대사와 가장 잘 맞는 한국어 원문을 고르세요.' : '원문과 가장 잘 맞는 한국어 번역을 고르세요.',
+      promptKorean: english,
+      sentence: english,
+      options: shuffle([korean, ...distractors], seed),
+      correctAnswer: korean,
+      explanation: movie ? `이 대사의 한국어 원문은 “${korean}”입니다.` : `이 문장의 검토 대상 번역은 “${korean}”입니다.`,
     };
   });
-};
-
-const createMovieQuestions = (movieTitle: string, quotes: DbMovieQuote[]): Question[] => {
-  if (quotes.length === 0) return [];
-  const selected = quotes.slice(0, 3);
-  const translations = quotes.map(quote => quote.original_ko).filter(Boolean);
-
-  return selected.map((quote, index) => {
-    const base = {
-      id: `movie-${quote.id}-q`,
-      sentenceId: `movie-${quote.id}`,
-      workTitle: movieTitle,
-      author: '영화 대사',
-      sourceContext: quote.notes || `대사 ${quote.quote_no}`,
-      vocabularies: [],
-    };
-
-    if (index % 3 === 0) {
-      const candidates = cleanWords(quote.translation_en)
-        .map(word => word.replace(/[^A-Za-z']/g, ''))
-        .filter(word => word.length >= 5 && !STOPWORDS.has(word.toLowerCase()));
-      const answer = candidates.sort((a, b) => b.length - a.length)[0] ?? cleanWords(quote.translation_en)[0] ?? '';
-      const sentence = quote.translation_en.replace(new RegExp(`\\b${answer}\\b`, 'i'), '_____');
-      const distractors = FILL_BLANK_DISTRACTOR_POOL
-        .filter(word => word.toLowerCase() !== answer.toLowerCase())
-        .slice(0, 3);
-      return {
-        ...base,
-        type: 'fill_blank',
-        prompt: '대사에 들어갈 단어를 고르세요.',
-        promptKorean: quote.original_ko,
-        sentence,
-        options: shuffle([answer, ...distractors], String(quote.id)),
-        correctAnswer: answer,
-        explanation: `이 대사의 핵심 표현은 “${answer}”입니다. 원본 한국어 대사와 함께 확인해 보세요.`,
-      };
-    }
-
-    if (index % 3 === 1) {
-      const words = cleanWords(quote.translation_en).slice(0, 12);
-      return {
-        ...base,
-        type: 'word_order',
-        prompt: '주어진 단어를 영어 대사 순서로 배열하세요.',
-        promptKorean: quote.original_ko,
-        sentence: words.join(' '),
-        options: shuffle(words, String(quote.id)),
-        correctAnswer: words,
-        explanation: '영어 대사의 어순을 기준으로 배열합니다.',
-      };
-    }
-
-    const distractors = translations.filter(item => item !== quote.original_ko).slice(0, 3);
-    while (distractors.length < 3) distractors.push('문맥과 일치하지 않는 번역입니다.');
-    return {
-      ...base,
-      type: 'translation_match',
-      prompt: '영어 대사와 가장 잘 맞는 한국어 원문을 고르세요.',
-      promptKorean: quote.translation_en,
-      sentence: quote.translation_en,
-      options: shuffle([quote.original_ko, ...distractors], String(quote.id)),
-      correctAnswer: quote.original_ko,
-      explanation: `이 대사의 한국어 원문은 “${quote.original_ko}”입니다.`,
-    };
-  });
-};
+}
 
 const buildMovieWorks = (
   quotes: DbMovieQuote[],

@@ -44,17 +44,16 @@ for (const width of [360, 1280]) {
 }
 
 
-test('three onboarding pages follow the reference and enter home', async ({ page }) => {
-  await blockSupabase(page);
-  await page.goto('/');
-  await expect(page.locator('#entry-title')).toHaveText('하루 5분, 한 문장씩');
-  await page.getByRole('button', { name: '루미와 시작하기', exact: true }).click();
-  await expect(page.locator('#entry-title')).toContainText('큰 변화로');
-  await page.getByRole('button', { name: '첫 문장 만나보기', exact: true }).click();
-  await expect(page.locator('#entry-title')).toContainText('나만의 정원');
-  await page.getByRole('button', { name: '나의 학습 시작하기', exact: true }).click();
-  await expect(page.getByRole('region', { name: '오늘의 학습', exact: true })).toBeVisible();
-});
+for (const [index, label] of ['루미와 시작하기', '첫 문장 만나보기', '나의 학습 시작하기'].entries()) {
+  test(`onboarding slide ${index + 1} opens learning home directly`, async ({ page }) => {
+    await blockSupabase(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: '자동 넘김 일시정지' }).click();
+    await page.getByRole('button', { name: `소개 ${index + 1} 보기` }).click();
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await expect(page.getByRole('region', { name: '오늘의 학습', exact: true })).toBeVisible();
+  });
+}
 
 test('daily card counts only completed reading quiz and review, persists and resets by date', async ({ page }) => {
   await blockSupabase(page);

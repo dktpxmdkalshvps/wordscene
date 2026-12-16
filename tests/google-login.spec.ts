@@ -3,6 +3,7 @@ import { blockSupabase, dismissOnboarding } from './helpers';
 import type { AccountProgress } from '../src/lib/accountProgress';
 import { INITIAL_REVIEWS } from '../src/data/mockData';
 
+const stamp = '2026-12-14T00:00:00+00:00';
 const userId = '11111111-1111-4111-8111-111111111111';
 const profile = { name: '계정 사용자', level: 1, levelTitle: '첫 문장', totalXp: 200, streakDays: 3, targetDailyMinutes: 10, selectedLanguage: '영어', soundEnabled: true, speechRate: 0.9 };
 const remote: AccountProgress = { user: profile, workProgress: {}, reviews: [], saved: [], daily: { date: '2000-01-01', reading: false, quiz: false, review: false }, completion: null };
@@ -27,7 +28,7 @@ const openProfile = async (page: Page) => {
   await page.getByRole('navigation', { name: '주 메뉴', exact: true }).getByRole('button', { name: /프로필/ }).click();
 };
 
-test('guest starts Google OAuth with PKCE and same-origin callback', async ({ page }) => {
+test('Google OAuth uses PKCE and opens the learning home after callback', async ({ page }) => {
   await blockSupabase(page);
   await page.route('**/auth/v1/authorize?**', route => route.fulfill({ contentType: 'text/html', body: '<p>Mock Google authorization</p>' }));
   await page.goto('/');
@@ -39,15 +40,25 @@ test('guest starts Google OAuth with PKCE and same-origin callback', async ({ pa
   expect(target.searchParams.get('redirect_to')).toBe('http://localhost:3000/');
   expect(target.searchParams.get('code_challenge_method')).toBe('s256');
   expect(target.searchParams.get('code_challenge')).toBeTruthy();
+
+  await page.route('**/auth/v1/token?grant_type=pkce', route => route.fulfill({
+    json: { access_token: token, refresh_token: 'test-refresh-token', expires_in: 3600, token_type: 'bearer', user: mockUser },
+  }));
+  await page.route('**/rest/v1/user_progress**', route => route.fulfill({ json: { updated_at: stamp, snapshot: remote } }));
+  await page.goto('/?code=test-google-code');
+  await expect(page.getByRole('region', { name: '오늘의 학습', exact: true })).toBeVisible();
+  await expect(page.locator('#entry-title')).toHaveCount(0);
+  await page.getByRole('navigation', { name: '주 메뉴', exact: true }).getByRole('button', { name: /프로필/ }).click();
+  await expect(page.getByRole('region', { name: '로그인 계정' })).toContainText('learner@example.test');
 });
 
 test('restores the account without importing unrelated guest records, then isolates logout', async ({ page }) => {
   await seedSession(page);
   const writes: unknown[] = [];
   await page.route('**/rest/v1/user_progress**', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: { snapshot: remote } });
+    if (route.request().method() === 'GET') return route.fulfill({ json: { updated_at: stamp, snapshot: remote } });
     writes.push(route.request().postDataJSON());
-    return route.fulfill({ status: 201, body: '' });
+    return route.fulfill({ json: [{ updated_at: stamp }] });
   });
   await page.route('**/auth/v1/logout**', route => route.fulfill({ status: 204 }));
   await page.goto('/');
@@ -74,12 +85,12 @@ test('imports guest records once and only clears them after successful account s
   }, { ...remote, user: { ...profile, totalXp: 450 } });
   const saved: { snapshot: AccountProgress | null } = { snapshot: null };
   await page.route('**/rest/v1/user_progress**', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: { snapshot: saved.snapshot ?? remote } });
+    if (route.request().method() === 'GET') return route.fulfill({ json: { updated_at: stamp, snapshot: saved.snapshot ?? remote } });
     const body = route.request().postDataJSON();
-    expect(body.user_id).toBe(userId);
+    expect(new URL(route.request().url()).searchParams.get('user_id')).toBe('eq.' + userId);
     expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
     saved.snapshot = body.snapshot;
-    return route.fulfill({ status: 201, body: '' });
+    return route.fulfill({ json: [{ updated_at: stamp }] });
   });
   await page.goto('/');
   await openProfile(page);
@@ -109,7 +120,7 @@ test('failed account read never writes an empty snapshot', async ({ page }) => {
 test('failed import retains guest data for retry', async ({ page }) => {
   await seedSession(page, true);
   await page.route('**/rest/v1/user_progress**', route => route.request().method() === 'GET'
-    ? route.fulfill({ json: { snapshot: remote } })
+    ? route.fulfill({ json: { updated_at: stamp, snapshot: remote } })
     : route.fulfill({ status: 403, json: { message: 'denied' } }));
   await page.goto('/');
   await expect(page.getByRole('button', { name: '다시 연결' })).toBeVisible();
@@ -122,10 +133,10 @@ test('failed save preserves a deletion across reload and retries without revivin
   let allowSave = false;
   const saved: { snapshot: AccountProgress | null } = { snapshot: null };
   await page.route('**/rest/v1/user_progress**', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: { snapshot: { ...remote, reviews: [INITIAL_REVIEWS[0]] } } });
+    if (route.request().method() === 'GET') return route.fulfill({ json: { updated_at: stamp, snapshot: { ...remote, reviews: [INITIAL_REVIEWS[0]] } } });
     if (!allowSave) return route.fulfill({ status: 403, json: { message: 'denied' } });
     saved.snapshot = route.request().postDataJSON().snapshot;
-    return route.fulfill({ status: 201, body: '' });
+    return route.fulfill({ json: [{ updated_at: stamp }] });
   });
   await page.goto('/');
   await openProfile(page);
@@ -141,4 +152,34 @@ test('failed save preserves a deletion across reload and retries without revivin
   await page.getByRole('button', { name: '다시 연결' }).click();
   await expect.poll(() => saved.snapshot?.reviews).toEqual([]);
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('stale device cannot replace newer XP and can reconcile explicitly', async ({ page }) => {
+  await seedSession(page);
+  const newer = '2026-12-14T01:00:00+00:00';
+  let conflict = false;
+  let xp = 0;
+  await page.route('**/rest/v1/user_progress**', route => {
+    const req = route.request();
+    if (req.method() === 'GET') return route.fulfill({ json: {
+      updated_at: conflict ? newer : stamp,
+      snapshot: conflict ? { ...remote, user: { ...profile, totalXp: 300 } } : remote,
+    } });
+    expect(req.method()).toBe('PATCH');
+    const params = new URL(req.url()).searchParams;
+    expect(params.get('updated_at')).toBe('eq.' + (conflict ? newer : stamp));
+    if (!conflict) {
+      conflict = true;
+      return route.fulfill({ json: [] });
+    }
+    xp = req.postDataJSON().snapshot.user.totalXp;
+    return route.fulfill({ json: [{ updated_at: newer }] });
+  });
+  await page.goto('/');
+  await openProfile(page);
+  await expect(page.getByRole('alert')).toContainText('다른 기기');
+  expect(xp).toBe(0);
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: '기록 합치기' }).click();
+  await expect.poll(() => xp).toBe(300);
 });

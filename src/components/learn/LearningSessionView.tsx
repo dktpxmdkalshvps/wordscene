@@ -95,6 +95,19 @@ export const LearningSessionView: React.FC = () => {
       ? arrangedWords.length === currentQuestion.options.length
       : selectedAnswer.trim() !== '';
 
+  const answerStyle = (option: string) => {
+    const selected = selectedAnswer === option;
+    if (isAnswerChecked) {
+      if (option === currentQuestion.correctAnswer) return 'bg-primary text-on-primary border-primary font-bold shadow-sm';
+      if (selected && !isCorrect) return 'bg-error text-on-error border-error shadow-sm';
+      return 'opacity-50 bg-surface-container-low text-on-surface-variant';
+    }
+    if (!selected) return 'bg-surface-container-lowest text-on-surface hover:bg-surface-container-low border-surface-container-high';
+    return currentQuestion.type === 'source_guess'
+      ? 'bg-secondary-fixed text-on-secondary-fixed border-secondary font-bold shadow-xs'
+      : 'bg-primary-container text-on-primary-container border-primary font-bold shadow-xs';
+  };
+
   const isSaved = isSentenceSaved(currentQuestion.sentenceId);
 
   return (
@@ -226,28 +239,13 @@ export const LearningSessionView: React.FC = () => {
           {currentQuestion.type === 'fill_blank' && (
             <div className="grid grid-cols-2 gap-3 pt-2">
               {currentQuestion.options.map(option => {
-                const isSelected = selectedAnswer === option;
-                let btnStyle = 'bg-surface-container-lowest border-surface-container-high text-on-surface hover:bg-surface-container-low';
-                
-                if (isAnswerChecked) {
-                  if (option === currentQuestion.correctAnswer) {
-                    btnStyle = 'bg-primary text-on-primary border-primary shadow-sm font-bold';
-                  } else if (isSelected && !isCorrect) {
-                    btnStyle = 'bg-error text-on-error border-error shadow-sm';
-                  } else {
-                    btnStyle = 'opacity-50 bg-surface-container-low text-on-surface-variant';
-                  }
-                } else if (isSelected) {
-                  btnStyle = 'bg-primary-container text-on-primary-container border-primary font-bold shadow-xs';
-                }
-
                 return (
                   <button
                     key={option}
                     disabled={isAnswerChecked}
                     data-testid="answer-option"
                     onClick={() => setSelectedAnswer(option)}
-                    className={`p-4 rounded-2xl border text-sm font-semibold transition-all cursor-pointer text-center ${btnStyle}`}
+                    className={`p-4 rounded-2xl border text-sm font-semibold transition-all cursor-pointer text-center ${answerStyle(option)}`}
                   >
                     {option}
                   </button>
@@ -322,28 +320,13 @@ export const LearningSessionView: React.FC = () => {
           {currentQuestion.type === 'translation_match' && (
             <div className="space-y-2.5 pt-2">
               {currentQuestion.options.map((option, idx) => {
-                const isSelected = selectedAnswer === option;
-                let itemStyle = 'bg-surface-container-lowest text-on-surface hover:bg-surface-container-low border-surface-container-high';
-
-                if (isAnswerChecked) {
-                  if (option === currentQuestion.correctAnswer) {
-                    itemStyle = 'bg-primary text-on-primary border-primary font-bold shadow-sm';
-                  } else if (isSelected && !isCorrect) {
-                    itemStyle = 'bg-error text-on-error border-error shadow-sm';
-                  } else {
-                    itemStyle = 'opacity-50 bg-surface-container-low text-on-surface-variant';
-                  }
-                } else if (isSelected) {
-                  itemStyle = 'bg-primary-container text-on-primary-container border-primary font-bold shadow-xs';
-                }
-
                 return (
                   <button
                     key={idx}
                     disabled={isAnswerChecked}
                     data-testid="answer-option"
                     onClick={() => setSelectedAnswer(option)}
-                    className={`w-full p-4 rounded-2xl border text-left text-xs sm:text-sm font-semibold transition-all flex items-start gap-3 cursor-pointer ${itemStyle}`}
+                    className={`w-full p-4 rounded-2xl border text-left text-xs sm:text-sm font-semibold transition-all flex items-start gap-3 cursor-pointer ${answerStyle(option)}`}
                   >
                     <span className="w-5 h-5 rounded-full border flex items-center justify-center shrink-0 text-xs font-bold mt-0.5">
                       {idx + 1}
@@ -359,28 +342,13 @@ export const LearningSessionView: React.FC = () => {
           {currentQuestion.type === 'source_guess' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
               {currentQuestion.options.map(option => {
-                const isSelected = selectedAnswer === option;
-                let cardStyle = 'bg-surface-container-lowest text-on-surface hover:bg-surface-container-low border-surface-container-high';
-
-                if (isAnswerChecked) {
-                  if (option === currentQuestion.correctAnswer) {
-                    cardStyle = 'bg-primary text-on-primary border-primary font-bold shadow-sm';
-                  } else if (isSelected && !isCorrect) {
-                    cardStyle = 'bg-error text-on-error border-error shadow-sm';
-                  } else {
-                    cardStyle = 'opacity-50 bg-surface-container-low text-on-surface-variant';
-                  }
-                } else if (isSelected) {
-                  cardStyle = 'bg-secondary-fixed text-on-secondary-fixed border-secondary font-bold shadow-xs';
-                }
-
                 return (
                   <button
                     key={option}
                     disabled={isAnswerChecked}
                     data-testid="answer-option"
                     onClick={() => setSelectedAnswer(option)}
-                    className={`p-4 rounded-2xl border text-sm font-semibold transition-all text-left flex items-center gap-3 cursor-pointer ${cardStyle}`}
+                    className={`p-4 rounded-2xl border text-sm font-semibold transition-all text-left flex items-center gap-3 cursor-pointer ${answerStyle(option)}`}
                   >
                     <span className="material-symbols-outlined text-xl text-primary">book</span>
                     <span className="leading-snug">{option}</span>
