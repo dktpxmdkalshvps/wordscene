@@ -4,7 +4,9 @@
 
 WordScene은 고전 문학과 영화 대사를 바탕으로 하루 5~10분 동안 영어를 읽고, 퀴즈를 풀고, 다시 복습하는 웹 앱이다. 작품 탐색부터 한 편의 학습 완주까지는 로그인 없이 이용할 수 있다. 개인 단위의 학습 진도, 저장 문장, 오답 복습, 재방문 안내는 계정에 연결한다.
 
-![WordScene 진입 화면](../public/wordscene-entry.png)
+| 온보딩 | 오늘의 학습 |
+| :---: | :---: |
+| <img src="screenshots/onboarding.webp" alt="루미가 안내하는 WordScene 온보딩" width="245"> | <img src="screenshots/home.webp" alt="문장 읽기, 퀴즈, 표현 연습이 있는 학습 홈" width="245"> |
 
 ## 어디까지 구현했나
 
