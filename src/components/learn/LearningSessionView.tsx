@@ -10,7 +10,6 @@ export const LearningSessionView: React.FC = () => {
   const {
     activeSession,
     submitSessionAnswer,
-    finishCurrentSession,
     exitSession,
     toggleSaveSentence,
     isSentenceSaved,
@@ -57,9 +56,6 @@ export const LearningSessionView: React.FC = () => {
         isCorrect
       );
 
-      if (isLastQuestion) {
-        finishCurrentSession();
-      }
       return;
     }
 

@@ -1,3 +1,4 @@
+import { INITIAL_REVIEWS } from '../src/data/mockData';
 import { test, expect } from '@playwright/test';
 import { answerCurrentQuestion, accountKey, seedAccount, blockSupabase, dismissOnboarding, isInLearningSession } from './helpers';
 
@@ -26,6 +27,7 @@ test('onboarding through a full lesson to the result screen, then navigates home
 
   await expect(page.getByText('학습을 완주했어요')).toBeVisible({ timeout: 10000 });
 
+  await expect(page.getByText(/^(정답 제출 완료|해설: )/)).toHaveCount(4);
   await page.getByRole('button', { name: /홈으로 돌아가기/ }).click();
   await expect(page.getByText('학습을 완주했어요')).not.toBeVisible();
   await expect(page.getByText('행복한 왕자').first()).toBeVisible();
@@ -80,3 +82,23 @@ test('desktop navigation leaves results and return-home action uses lemon theme'
   await expect(page.getByText('학습을 완주했어요')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /원서 & 미디어 서재 탐색/ })).toBeVisible();
 });
+
+for (const correct of [true, false]) {
+  test(`single review includes the final ${correct ? 'correct' : 'wrong'} answer in score and XP`, async ({ page }) => {
+    await blockSupabase(page);
+    const sentence = INITIAL_REVIEWS[0];
+    await seedAccount(page, { reviews: [{ ...sentence, mastered: false, nextReviewAt: '2000-01-01T00:00:00.000Z' }] });
+    await page.goto('/');
+    await dismissOnboarding(page);
+    await page.getByRole('navigation', { name: '주 메뉴', exact: true }).getByRole('button', { name: /복습/ }).click();
+    await page.getByRole('button', { name: /오늘 복습 퀴즈 시작/ }).click();
+    const options = page.getByTestId('answer-option');
+    await (correct ? options.filter({ hasText: sentence.korean }) : options.filter({ hasNotText: sentence.korean }).first()).click();
+    await page.getByRole('button', { name: /정답 확인하기/ }).click();
+    await page.getByRole('button', { name: /결과 보기/ }).click();
+    await expect(page.getByText(correct ? '100%' : '0%', { exact: true })).toBeVisible();
+    await expect(page.getByText(correct ? '+55 XP' : '+45 XP', { exact: true })).toBeVisible();
+    await expect(page.getByText(correct ? /^정답 제출 완료$/ : /^해설: /)).toHaveCount(1);
+    await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).totalXp, accountKey('ws_user'))).toBe(correct ? 55 : 45);
+  });
+}
