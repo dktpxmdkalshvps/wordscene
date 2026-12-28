@@ -51,7 +51,6 @@ interface AppContextType {
   startRandomSpeedLesson: () => void;
   startReviewSession: () => void;
   submitSessionAnswer: (questionId: string, answer: string | string[], isCorrect: boolean) => void;
-  finishCurrentSession: () => void;
   exitSession: () => void;
   dismissResult: () => void;
   toggleSaveSentence: (sentence: { id: string; english: string; korean: string; workTitle: string; author?: string; highlightWord?: string }) => void;
@@ -412,41 +411,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     }
 
-    setActiveSession(prev => {
-      if (!prev) return null;
-      const updatedAnswers = [
-        ...prev.answers,
-        { questionId, userAnswer: answer, isCorrect }
-      ];
-      return {
-        ...prev,
-        answers: updatedAnswers,
-        currentIndex: prev.currentIndex + 1
-      };
-    });
+    const submitted = {
+      ...activeSession,
+      answers: [...activeSession.answers, { questionId, userAnswer: answer, isCorrect }],
+      currentIndex: activeSession.currentIndex + 1,
+    };
+    if (submitted.currentIndex < submitted.questions.length) {
+      setActiveSession(submitted);
+      return;
+    }
+    finishCurrentSession(submitted);
   };
 
-  const finishCurrentSession = () => {
-    if (!activeSession) return;
-
-    const total = activeSession.questions.length;
-    const correctCount = activeSession.answers.filter(a => a.isCorrect).length;
+  const finishCurrentSession = (completed: LearningSession) => {
+    const total = completed.questions.length;
+    const correctCount = completed.answers.filter(a => a.isCorrect).length;
     const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 100;
     const earnedXp = correctCount * 10;
     const bonusXp = 45; // Defined in Section 5.1 & 5.2
     const totalEarned = earnedXp + bonusXp;
 
     const result: SessionResult = {
-      sessionId: activeSession.sessionId,
-      workTitle: activeSession.workTitle,
+      sessionId: completed.sessionId,
+      workTitle: completed.workTitle,
       totalQuestions: total,
       correctCount,
       earnedXp: totalEarned,
       bonusXp,
       accuracy,
       completedAt: new Date().toISOString(),
-      answers: activeSession.answers.map(ans => ({
-        question: activeSession.questions.find(q => q.id === ans.questionId) || activeSession.questions[0],
+      answers: completed.answers.map(ans => ({
+        question: completed.questions.find(q => q.id === ans.questionId) || completed.questions[0],
         userAnswer: ans.userAnswer,
         isCorrect: ans.isCorrect
       }))
@@ -461,7 +456,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Update works progress
     setWorks(prev => prev.map(w => {
-      if (w.title === activeSession.workTitle || w.id === activeSession.workId) {
+      if (w.title === completed.workTitle || w.id === completed.workId) {
         const nextCompleted = Math.min(w.totalSentences, w.completedSentences + total);
         return {
           ...w,
@@ -472,8 +467,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return w;
     }));
 
-    completeDailyStep(activeSession.workId === 'review-queue' || activeSession.workId === 'review-practice' ? 'review' : 'quiz');
-    setLearningCompletion({ workId: activeSession.workId, workTitle: activeSession.workTitle, completedAt: result.completedAt });
+    completeDailyStep(completed.workId === 'review-queue' || completed.workId === 'review-practice' ? 'review' : 'quiz');
+    setLearningCompletion({ workId: completed.workId, workTitle: completed.workTitle, completedAt: result.completedAt });
     // Update state to completed
     setActiveSession(null);
     setLastResult(result);
@@ -579,7 +574,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         startRandomSpeedLesson,
         startReviewSession,
         submitSessionAnswer,
-        finishCurrentSession,
         exitSession,
         dismissResult,
         toggleSaveSentence,
