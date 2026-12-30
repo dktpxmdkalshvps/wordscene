@@ -1,3 +1,4 @@
+import { combineHistory, completionDay, nextBatch, nextStreak } from '../utils/progress';
 import { DailyLearning, DailyStep, loadDaily, emptyDaily, localDay } from '../utils/dailyLearning';
 import { LearningCompletion, loadLearningCompletion } from '../utils/nextLearning';
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
@@ -130,7 +131,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [works, setWorks] = useState<Work[]>(() => freshWorks(INITIAL_WORKS).map(w => ({ ...w, completedSentences: initialProgress[w.id] ?? 0 })));
-  const [questionsByWork, setQuestionsByWork] = useState<Record<string, Question[]>>(() => localCatalog().questionsByWork);
+  const [pools, setQuestionsByWork] = useState<Record<string, Question[]>>(() => localCatalog().questionsByWork);
   const [activeSession, setActiveSession] = useState<LearningSession | null>(null);
   const [lastResult, setLastResult] = useState<SessionResult | null>(null);
   const [reviewItems, setReviewItems] = useState<ReviewItem[]>(() => readStored(storage, 'ws_reviews', []));
@@ -148,6 +149,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [showOnboarding, setShowOnboarding] = useState<boolean>(true);
 
   const [hasHydratedRemote, setHasHydratedRemote] = useState(false);
+  const questionsByWork = useMemo<Record<string, Question[]>>(() =>
+    Object.fromEntries(Object.entries(pools).map(([id, pool]) => [
+      id, pool[0]?.id === HAPPY_PRINCE_QUESTIONS[0].id ? pool : nextBatch(pool, user.completedByWork?.[id]),
+    ])), [pools, user.completedByWork]);
   const workProgressRef = useRef(initialProgress);
 
   // Sync to local storage
@@ -307,7 +312,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     work ? questionsByWork[work.id] ?? HAPPY_PRINCE_QUESTIONS : HAPPY_PRINCE_QUESTIONS,
   );
 
-  const startDailyLesson = () => openLesson(works.find(work => !work.isLocked) ?? works[0]);
+  const startDailyLesson = () => {
+    const available = works.filter(work => !work.isLocked && questionsByWork[work.id]?.length);
+    const next = available.find(work => work.completedSentences < work.totalSentences) ?? available[0];
+    if (next) openLesson(next);
+    else showToast('현재 학습할 수 있는 문장이 없어요.');
+  };
 
   const startWorkLesson = (work: Work) => {
     if (work.isLocked) return showToast(work.lockRequirement || '아직 잠겨있는 스테이지입니다.');
@@ -447,25 +457,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }))
     };
 
-    // Update user stats
+    const today = completionDay(result.completedAt);
+    const previous = user.lastStudyDay || completionDay(learningCompletion?.completedAt);
+    const workId = completed.workId;
+    const isLesson = works.some(work => work.id === workId);
+    const completedByWork = isLesson ? combineHistory(user.completedByWork, {
+      [workId]: completed.questions.map(question => question.sentenceId),
+    }) : user.completedByWork;
+
     setUser(prev => ({
-      ...prev,
+      ...prev, completedByWork, lastStudyDay: today,
       totalXp: prev.totalXp + totalEarned,
-      streakDays: prev.streakDays + 1
+      streakDays: nextStreak(prev.streakDays, previous, today),
     }));
 
-    // Update works progress
-    setWorks(prev => prev.map(w => {
-      if (w.title === completed.workTitle || w.id === completed.workId) {
-        const nextCompleted = Math.min(w.totalSentences, w.completedSentences + total);
-        return {
-          ...w,
-          completedSentences: nextCompleted,
-          badge: nextCompleted >= w.totalSentences ? '완료됨' : w.badge
-        };
-      }
-      return w;
-    }));
+    // Legacy snapshots have only counts. Preserve them as a floor without inventing IDs.
+    if (isLesson && completedByWork) {
+      setWorks(prev => prev.map(work => {
+        if (work.id !== workId) return work;
+        const count = Math.min(work.totalSentences, Math.max(work.completedSentences, completedByWork[workId].length));
+        return { ...work, completedSentences: count, badge: count >= work.totalSentences ? '완료됨' : work.badge };
+      }));
+    }
 
     completeDailyStep(completed.workId === 'review-queue' || completed.workId === 'review-practice' ? 'review' : 'quiz');
     setLearningCompletion({ workId: completed.workId, workTitle: completed.workTitle, completedAt: result.completedAt });

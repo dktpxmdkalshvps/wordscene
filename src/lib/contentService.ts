@@ -105,7 +105,7 @@ const createMovieQuestions = (title: string, quotes: DbMovieQuote[]): Question[]
 
 // Preserve the original source order for distractors, even when books rank cards by score.
 function buildQuestions(workTitle: string, author: string, rows: (DbContent | DbMovieQuote)[], translations: string[]): Question[] {
-  return rows.slice(0, 3).map((row, index) => {
+  return rows.map((row, index) => {
     const movie = 'quote_no' in row;
     const seed = movie ? String(row.id) : row.candidate_id;
     const sentenceId = movie ? `movie-${seed}` : seed;

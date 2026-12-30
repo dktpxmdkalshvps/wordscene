@@ -1,3 +1,5 @@
+import { combineHistory, nextBatch, nextStreak } from '../../src/utils/progress';
+import { HAPPY_PRINCE_QUESTIONS } from '../../src/data/mockData';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AccountProgress } from '../../src/lib/accountProgress';
@@ -72,4 +74,39 @@ test('guest and two accounts cannot read or reset each other through scoped stor
   }
   guest.clear();
   assert.equal(accountB.getItem('ws_user'), 'b');
+});
+
+test('streak counts calendar days across midnight, leap day and gaps', () => {
+  assert.equal(nextStreak(4, '2026-12-30', '2026-12-30'), 4);
+  assert.equal(nextStreak(4, '2026-12-31', '2027-01-01'), 5);
+  assert.equal(nextStreak(1, '2028-02-29', '2028-03-01'), 2);
+  assert.equal(nextStreak(5, '2026-12-28', '2026-12-30'), 1);
+  assert.equal(nextStreak(0, '', '2026-12-30'), 1);
+});
+
+test('ten sentences are reachable without duplicates before replay', () => {
+  const pool = Array.from({ length: 10 }, (_, i) => ({ ...HAPPY_PRINCE_QUESTIONS[0], sentenceId: String(i) }));
+  let ids: string[] = [];
+  for (const size of [3, 3, 3, 1]) {
+    const batch = nextBatch(pool, ids);
+    assert.equal(batch.length, size);
+    ids = combineHistory({ book: ids }, { book: batch.map(q => q.sentenceId) }).book;
+  }
+  assert.deepEqual(ids, pool.map(q => q.sentenceId));
+  assert.equal(nextBatch(pool, ids).length, 3);
+  assert.deepEqual(combineHistory({ book: ids }, { book: ids }).book, ids);
+});
+
+test('device merge keeps distinct IDs, legacy counts and the most recent streak', () => {
+  const a = snapshot(), b = snapshot();
+  a.user.completedByWork = { book: ['a','b','c'] };
+  b.user.completedByWork = { book: ['c','d'] };
+  a.workProgress.legacy = 8;
+  a.user.lastStudyDay = '2026-12-20';
+  b.user.lastStudyDay = '2026-12-30';
+  b.user.streakDays = 1;
+  const merged = mergeGuestProgress(a,b);
+  assert.deepEqual(merged.workProgress, { book: 4, legacy: 8 });
+  assert.equal(merged.user.streakDays, 1);
+  assert.deepEqual(mergeGuestProgress(merged,b), merged);
 });
