@@ -102,3 +102,23 @@ for (const correct of [true, false]) {
     await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).totalXp, accountKey('ws_user'))).toBe(correct ? 55 : 45);
   });
 }
+
+test('same-day replay keeps sentence count and streak after reload', async ({ page }) => {
+  await blockSupabase(page);
+  const state = await seedAccount(page);
+  await page.goto('/');
+  let firstXp = 0;
+  for (let round = 1; round <= 2; round++) {
+    await dismissOnboarding(page);
+    await page.getByRole('button', { name: /퀴즈 풀기/ }).click();
+    for (let i = 0; i < 4; i++) await answerCurrentQuestion(page);
+    await expect(page.getByText('학습을 완주했어요')).toBeVisible();
+    await expect.poll(() => state.snapshot.user.totalXp).toBeGreaterThan(round === 1 ? 0 : firstXp);
+    expect(state.snapshot.workProgress['happy-prince']).toBe(4);
+    expect(state.snapshot.user.streakDays).toBe(1);
+    if (round === 1) {
+      firstXp = state.snapshot.user.totalXp;
+      await page.reload();
+    }
+  }
+});

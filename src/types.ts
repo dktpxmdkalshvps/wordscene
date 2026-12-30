@@ -117,6 +117,8 @@ export interface UserProfile {
   levelTitle: string;
   totalXp: number;
   streakDays: number;
+  lastStudyDay?: string;
+  completedByWork?: Record<string, string[]>;
   targetDailyMinutes: number;
   selectedLanguage: string;
   soundEnabled: boolean;
